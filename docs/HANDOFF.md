@@ -1,9 +1,9 @@
 # Lamplight HANDOFF
 
-- 更新时间：2026-11-30（阶段 2：核心实现完成，本地全部自动检查通过；云端未配置、未部署、未提交）
+- 更新时间：2026-11-30（阶段 3：已提交推送开发分支；云端 Supabase 迁移已执行并核验；SMTP/Push/Vercel 仍待配置）
 - 项目路径：/Users/aaronluo/Project/Lamplight_512
 - 分支：feature/multiplayer-pwa（从 main@da197fe 创建）
-- 当前提交：da197fe —— **本分支没有任何新提交；全部工作只在本地工作区**（用户尚未授权 commit/push）。
+- 当前提交：07fbce5（已推送到 origin/feature/multiplayer-pwa，用户 2026-11-30 授权）；本 HANDOFF 更新在其后的提交中。main 未改动、未合并。
 
 ## 1. 差距报告（阶段 0，保留供参考）
 
@@ -52,15 +52,15 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 
 ## 5. 剩余任务（优先级）
 
-1. 【需用户授权】提交并推送 feature/multiplayer-pwa（只 `git add` 本次文件，见 §8，不要加 zip/fisher/fonts）。
-2. 【需用户授权】对云端项目 “LampLight”（ref pcfpxslaatbfurtwbgoi，2026-11-30 创建，状态 ACTIVE_HEALTHY）执行 `supabase link` + `supabase db push`。先确认该项目为空/可用。
+1. ✅ 已完成：提交并推送（07fbce5）。
+2. ✅ 已完成：云端迁移（见 §9）。
 3. 配置自定义 SMTP、邮件模板（README §3–4）。
 4. VAPID 密钥、函数部署、Vault 两个密钥（README §5）。
 5. Vercel 导入、设置 3 个 VITE_ 变量、部署；Supabase Auth URL 配置。
 6. 按 README §7 用两台真实 iPhone 验收，尤其推送。
 7. 可选改进：小屏 100% 缩放时标记重叠（原版已有）；`expire_stale_reservations` 的 effective_count 子查询在大规模时可优化。
 
-下一步先做：问用户是否授权 commit/push 与云端迁移。
+下一步先做：用户配置 SMTP + 邮件模板 + Auth URL（README §3–4），然后 VAPID/函数部署/Vault（§5），再 Vercel（§6）。可选：为 6 个未建索引的外键加索引的新迁移。
 
 ## 6. 关键决定
 
@@ -101,8 +101,12 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 
 - 本地 Supabase（Docker）：运行中；4 个迁移已执行；本地 Vault 已写入 lamplight_functions_url=http://kong:8000/functions/v1 与本地测试 cron secret；本地 cron 每分钟运行。
 - 仍在运行的本地进程：`supabase start` 栈、`supabase functions serve`、`vite`（8443）。可用 `supabase stop` 与结束 vite/functions serve 进程停止；不影响任何云端。
-- 云端 Supabase 项目 “LampLight”（pcfpxslaatbfurtwbgoi）：**未连接、未执行任何迁移**；Edge Functions/Cron/SMTP/Push/Vault **均未配置**。
-- Vercel：**未部署**。GitHub：**未推送**。
+- 云端 Supabase 项目 “LampLight”（pcfpxslaatbfurtwbgoi）：2026-11-30 经 Supabase MCP（apply_migration）执行了全部 4 个迁移（执行前确认项目为空、无迁移历史）。之后把 supabase_migrations.schema_migrations 的版本号改为与仓库文件名一致（20261130000100/0200/0300/0400），以后用 CLI `supabase db push` 不会重复执行。
+  - 核验：云端与本地的函数定义、RLS 策略、表授权、函数执行权限 md5 完全一致；33 个函数、67 张桌子/292 座、3 个 cron 任务、Realtime 发布 2 张表、public 表全部启用 RLS。
+  - Advisors：安全 13 个 WARN 均为有意开放给 authenticated 的 API 函数（service 专用函数未出现在列表，anon 无权限）；2 个 INFO（study_groups/reminder_deliveries 有 RLS 无策略，有意）。性能 INFO：6 个外键无索引、新库未用索引。
+  - 18:54 UTC 已确认云端 cron 两个每分钟任务运行成功。
+  - 云端仍**未配置**：Edge Function 部署与 secrets、Vault 两个值（未配置前提醒派发为空操作，占位过期仍正常）、SMTP、邮件模板、Auth URL。云端无任何测试数据（未在云端跑测试）。
+- Vercel：**未部署**。GitHub：已推送 feature/multiplayer-pwa。
 
 ## 10. 需要用户完成的配置（只列名称与位置）
 
