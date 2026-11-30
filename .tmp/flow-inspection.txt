@@ -1,0 +1,1496 @@
+# figma-make-app
+
+React + Vite + Tailwind CSS project running inside Figma Make.
+
+## Development Server
+
+A Vite development server is **already running** on `$PORT` (default 8443). You don't need to start it manually.
+
+- Preview URL: The user can access the running app through the preview panel
+- Hot reload: Changes to source files are reflected immediately
+
+## Project Structure
+
+This is the canonical project structure. Start with task-relevant files below. Only follow imports or inspect other files when required, when a documented path is missing, or when the repository contradicts this guide.
+
+- `src/main.tsx` - React entrypoint; imports `src/index.css` and mounts `src/App.tsx` into the `#root` element
+- `src/App.tsx` - Primary application component and the usual starting point for UI work
+- `src/index.css` - Global CSS entrypoint and Tailwind CSS v4 import
+- `index.html` - Vite HTML shell containing the `#root` element and loading `src/main.tsx`
+- `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
+- `vite.config.ts` - Vite configuration with React, Tailwind CSS v4, and Figma Make plugins plus the `@` alias for `src`
+- `.mise.toml` - Toolchain versions for Node.js and pnpm
+
+## Dependencies
+
+- Runtime: React 19 and React DOM 19
+- Styling: Tailwind CSS v4 with the `@tailwindcss/vite` plugin
+- Build tooling: Vite 8, TypeScript 5.7, and `@vitejs/plugin-react`
+- Formatting: oxfmt
+
+## Styling
+
+This project uses **Tailwind CSS v4** through the `@tailwindcss/vite` plugin configured in `vite.config.ts`. `src/index.css` imports Tailwind with `@import 'tailwindcss';`. Use Tailwind utility classes directly in JSX and put global CSS or Tailwind v4 theme customization in `src/index.css`. This scaffold does not need a Tailwind config file or PostCSS config.
+
+`src/main.tsx` imports `src/index.css`, so global font wiring belongs in `src/index.css`. Keep CSS `@import` statements first, then add any `@font-face` rules and font-family defaults there.
+
+Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascade layer overrides every layer regardless of specificity. Put global element styles, such as resets and defaults for `body`, headings, `button`, or `input`, inside `@layer base { ... }` so utility classes on those elements still apply. Tailwind's Preflight already applies `box-sizing: border-box`, removes default margins, and sets `font: inherit` on form controls, so do not repeat those rules.
+{
+  "name": "figma-make-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "format": "oxfmt"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "tailwindcss": "^4.0.0",
+    "@tailwindcss/vite": "^4.0.0",
+    "oxfmt": "^0.76.0",
+    "typescript": "^5.7.0",
+    "vite": "^8.0.5"
+  }
+}
+export const LIBRARIES = ["Fisher Fine Arts Library", "Van Pelt Library", "Biotech Commons"];
+export const SUBJECTS = [
+  "Computer Science",
+  "Mathematics",
+  "Biology",
+  "Engineering",
+  "Business",
+  "Psychology",
+  "Literature",
+  "Languages",
+  "Other",
+];
+export const MODES = [
+  "Silent",
+  "Very Quiet",
+  "Occasional Questions",
+  "Light Conversation",
+  "Discussion Friendly",
+] as const;
+export const MODE_DESCRIPTIONS = [
+  "Just the sound of turning pages. No conversation.",
+  "A brief whisper if needed, then back to the books.",
+  "Mostly quiet. A quick question is always welcome.",
+  "Quiet conversation and sharing ideas are welcome.",
+  "Regular discussion and collaborative study are welcome.",
+];
+export const SUBJECT_COLORS = [
+  "#528b79",
+  "#7e83af",
+  "#89a366",
+  "#b97d50",
+  "#b9a15c",
+  "#ac7b91",
+  "#a45f50",
+  "#629da2",
+  "#929485",
+];
+
+export type Preferences = {
+  library: string;
+  mode: number;
+  subjects: string[];
+  social: boolean;
+  group: boolean;
+};
+export type Place = {
+  id: string;
+  kind: "partner" | "seat";
+  x: number;
+  y: number;
+  mode: number;
+  subject: string;
+  area: string;
+  group: boolean;
+  social: boolean;
+  verified: boolean;
+};
+
+export function getPlaces(floor: number, library: string): Place[] {
+  const offset = LIBRARIES.indexOf(library);
+  // One record per physical table: empty or occupied, never both.
+  const coordinates = [
+    [18, 22],
+    [50, 22],
+    [82, 22],
+    [34, 43],
+    [66, 43],
+    [18, 64],
+    [50, 64],
+    [82, 64],
+    [34, 82],
+    [66, 82],
+    [34, 22],
+    [66, 22],
+    [18, 43],
+    [50, 43],
+    [82, 43],
+    [34, 64],
+    [66, 64],
+  ];
+  const partnerCount = [6, 8, 5][floor - 1];
+  const seatCount = [8, 4, 12][floor - 1];
+  const floorModes = [
+    [2, 0, 1, 3, 2, 4],
+    [2, 1, 0, 2, 3, 2, 4, 1],
+    [0, 1, 2, 3, 4],
+  ][floor - 1];
+  return Array.from({ length: partnerCount + seatCount }, (_, i) => {
+    const base = coordinates[i % coordinates.length];
+    return {
+      id: `${offset}-${floor}-${i}`,
+      kind: i < partnerCount ? "partner" : "seat",
+      x: base[0],
+      y: base[1],
+      mode: (floorModes[i % floorModes.length] + offset) % MODES.length,
+      subject: SUBJECTS[(i * 2 + floor + offset) % SUBJECTS.length],
+      area:
+        i % 3 === 0
+          ? "Window Reading Area"
+          : i % 3 === 1
+            ? "The Central Stacks"
+            : "East Reading Room",
+      group: i % 3 !== 1,
+      social: i % 2 === 0,
+      verified: i % 4 !== 3,
+    };
+  });
+}
+
+export function isCompatible(place: Place, preferences: Preferences) {
+  return place.kind === "partner" && place.mode === preferences.mode;
+}
+
+// A deliberately simulated corridor route, not indoor positioning.
+export function routePoint(progress: number, place: Place) {
+  const points = [
+    [50, 94],
+    [50, 90],
+    [58, 90],
+    [58, place.y + 7],
+    [place.x, place.y + 7],
+    [place.x, place.y],
+  ];
+  const segment = Math.min(points.length - 2, Math.floor((progress / 100) * (points.length - 1)));
+  const local = Math.min(1, (progress / 100) * (points.length - 1) - segment);
+  return {
+    x: points[segment][0] + (points[segment + 1][0] - points[segment][0]) * local,
+    y: points[segment][1] + (points[segment + 1][1] - points[segment][1]) * local,
+  };
+}
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import {
+  BackgroundFrontDesk,
+  Coffee,
+  Lamp,
+  PixelIcon,
+  PixelScene,
+  Student,
+  StudyTable,
+} from "./PixelArt";
+import {
+  getPlaces,
+  isCompatible,
+  LIBRARIES,
+  MODE_DESCRIPTIONS,
+  MODES,
+  routePoint,
+  SUBJECTS,
+  SUBJECT_COLORS,
+  type Place,
+  type Preferences,
+} from "./data";
+
+type Scene = "entrance" | "reception" | "lamp" | "map" | "navigation" | "connected";
+const CHAPTERS: Record<Scene, string> = {
+  entrance: "I. THE THRESHOLD",
+  reception: "II. A WARM WELCOME",
+  lamp: "III. A LITTLE LIGHT",
+  map: "IV. FIND YOUR PEOPLE",
+  navigation: "V. FOLLOW THE GLOW",
+  connected: "VI. A BRIGHTER CHAPTER",
+};
+
+function Button({
+  children,
+  onClick,
+  className = "",
+  disabled = false,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  className?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button className={`wood-button ${className}`} onClick={onClick} disabled={disabled}>
+      {children}
+    </button>
+  );
+}
+
+function App() {
+  const [scene, setScene] = useState<Scene>("entrance");
+  const [transition, setTransition] = useState(false);
+  const [entering, setEntering] = useState(false);
+  const [doors, setDoors] = useState(0);
+  const [guide, setGuide] = useState(false);
+  const guideButton = useRef<HTMLButtonElement>(null);
+  const [preferences, setPreferences] = useState<Preferences>({
+    library: LIBRARIES[0],
+    mode: 2,
+    subjects: [],
+    social: true,
+    group: true,
+  });
+  const [floor, setFloor] = useState(1);
+  const [destination, setDestination] = useState<Place | null>(null);
+  const [farewell, setFarewell] = useState(false);
+  const [lit, setLit] = useState(false);
+  const [lampPulse, setLampPulse] = useState(false);
+  const [sessionStarted, setSessionStarted] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [editingFrom, setEditingFrom] = useState<"lamp" | "map" | null>(null);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const later = (action: () => void, ms: number) => {
+    const timer = setTimeout(action, ms);
+    timers.current.push(timer);
+    return timer;
+  };
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(() => {
+    document.title = "Lamplight — Find your people. Follow the light.";
+  }, []);
+  useEffect(() => {
+    if (!guide) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setGuide(false);
+      if (event.key === "Tab") {
+        const controls = Array.from(
+          document.querySelectorAll<HTMLButtonElement>(".field-guide button"),
+        );
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+      guideButton.current?.focus();
+    };
+  }, [guide]);
+  function go(next: Scene) {
+    setTransition(true);
+    later(() => {
+      setScene(next);
+      setTransition(false);
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }, 360);
+  }
+  function enter() {
+    if (entering) return;
+    setEntering(true);
+    const start = performance.now();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function open(now: number) {
+      const progress = Math.min(1, (now - start) / (reduce ? 100 : 1300));
+      setDoors(progress);
+      if (progress < 1) requestAnimationFrame(open);
+    }
+    requestAnimationFrame(open);
+    later(() => go("reception"), reduce ? 200 : 1550);
+  }
+  function finishPreferences() {
+    if (farewell) return;
+    setFarewell(true);
+    later(() => go(editingFrom ?? "lamp"), 1300);
+  }
+  function editPreferences(from: "lamp" | "map") {
+    if (searchTimer.current !== null) {
+      clearTimeout(searchTimer.current);
+      searchTimer.current = null;
+    }
+    setLampPulse(false);
+    setEditingFrom(from);
+    setFarewell(false);
+    go("reception");
+  }
+  function pull() {
+    if (lampPulse) return;
+    setLit(true);
+    setLampPulse(true);
+    searchTimer.current = later(() => {
+      searchTimer.current = null;
+      go("map");
+    }, 1250);
+  }
+  function navigate(place: Place) {
+    setDestination(place);
+    go("navigation");
+  }
+  function arrive() {
+    setSessionStarted(false);
+    setEnding(false);
+    go("connected");
+  }
+  function endSession() {
+    setEnding(true);
+    later(() => {
+      setDestination(null);
+      setSessionStarted(false);
+      setLit(false);
+      setLampPulse(false);
+      go("lamp");
+    }, 800);
+  }
+
+  return (
+    <main className={`app scene-${scene} ${transition ? "scene-transition" : ""}`}>
+      <header className="site-header">
+        <div className="wordmark">
+          <Lamp />
+          <span>
+            lamplight<span className="wordmark-period">.</span>
+          </span>
+        </div>
+        <button ref={guideButton} className="guide-button" onClick={() => setGuide(true)}>
+          <span className="status-pixel" />{" "}
+          <span className="header-status">A LITTLE COMPANY. A LITTLE LIGHT.</span>
+          <span className="guide-label">
+            Field guide <span className="help-mark">?</span>
+          </span>
+        </button>
+      </header>
+
+      <div
+        key={scene}
+        className={`scene-content ${entering && scene === "entrance" ? "entering" : ""}`}
+      >
+        {scene === "entrance" && (
+          <section className="entrance" onClick={enter} aria-label="Library entrance">
+            <div className="entrance-title">
+              <div className="eyebrow">
+                <span /> YOUR NEXT CHAPTER STARTS HERE <span />
+              </div>
+              <h1>Lamplight</h1>
+              <p>Find your people. Follow the light.</p>
+            </div>
+            <div className="entrance-world">
+              <PixelScene scene="entrance" value={doors} />
+            </div>
+            <div className="entrance-action">
+              <button
+                className="enter-button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  enter();
+                }}
+                disabled={entering}
+              >
+                <span className="small-spark">✦</span>{" "}
+                {entering ? "A warmer world awaits…" : "Tap to enter the library"}{" "}
+                <PixelIcon name="arrow" />
+              </button>
+              <p>Good things begin with a little light.</p>
+            </div>
+            <div className="entrance-side-note">
+              A QUIETER KIND
+              <br />
+              OF CONNECTION
+            </div>
+            <div className="entrance-side-note right">
+              COME AS YOU ARE.
+              <br />
+              STAY FOR A CHAPTER.
+            </div>
+          </section>
+        )}
+
+        {scene === "reception" && (
+          <section className="reception" aria-label="Front desk study preferences">
+            <div className={`reception-world ${farewell ? "librarian-nod" : ""}`}>
+              <PixelScene scene="reception" />
+            </div>
+            <div className="parchment reception-dialogue" aria-live="polite">
+              <span className="dialogue-name">
+                <span className="status-pixel" /> THE STUDENT LIBRARIAN
+              </span>
+              {farewell ? (
+                <div className="farewell">
+                  <PixelIcon name="spark" />
+                  <h2>
+                    {editingFrom
+                      ? "Your lamp is ready. Let’s head back."
+                      : "Wonderful! Let’s light your lamp."}
+                  </h2>
+                  <p>Your next chapter is just a little further in.</p>
+                </div>
+              ) : (
+                <PreferenceForm
+                  preferences={preferences}
+                  setPreferences={setPreferences}
+                  onContinue={finishPreferences}
+                />
+              )}
+            </div>
+            <div className="scene-aside">A familiar place. A new possibility.</div>
+          </section>
+        )}
+
+        {scene === "lamp" && (
+          <section
+            className={`lamp-screen ${lit ? "is-lit" : ""} ${lampPulse ? "search-pulse" : ""}`}
+          >
+            <div className="scene-heading">
+              <div className="eyebrow">ONE SMALL SPARK OF POSSIBILITY</div>
+              <h1>
+                {lit ? "That’s how connection begins." : "Every connection starts with a light."}
+              </h1>
+              <p>
+                {lit
+                  ? "A little warmth. A world of possibilities."
+                  : "Settle in. Your next chapter is waiting."}
+              </p>
+            </div>
+            <div className="desk-world">
+              <PixelScene scene="lamp-desk" value={lit ? 1 : 0} />
+              <BackgroundFrontDesk onVisit={() => editPreferences("lamp")} />
+              <Coffee className="desk-coffee" />
+              <div className="main-lamp">
+                <Lamp on={lit} />
+                <PullChain onPull={pull} disabled={lampPulse} />
+              </div>
+              {lampPulse && (
+                <>
+                  <div className="search-ring ring-one" />
+                  <div className="search-ring ring-two" />
+                  <div className="search-ring ring-three" />
+                </>
+              )}
+            </div>
+            <div className="lamp-instruction" aria-live="polite">
+              <div className="lit-caption">
+                {lit ? (
+                  <>
+                    <PixelIcon name="spark" /> Your lamp is glowing!
+                  </>
+                ) : (
+                  <span className="chain-arrow">↓</span>
+                )}
+              </div>
+              <h2>
+                {lampPulse
+                  ? "Let your light find its people…"
+                  : "Pull the chain to find your study partners."}
+              </h2>
+              <p>
+                {lit
+                  ? "Your light is a quiet hello to someone like you."
+                  : "One pull lights your lamp and opens the library map."}
+              </p>
+            </div>
+            <div className="preference-ribbon">
+              <Lamp />
+              <span>{preferences.library}</span>
+              <i /> <span>{MODES[preferences.mode]}</span>
+            </div>
+          </section>
+        )}
+
+        {scene === "map" && (
+          <Discovery
+            preferences={preferences}
+            floor={floor}
+            setFloor={setFloor}
+            onNavigate={navigate}
+            onEdit={() => editPreferences("map")}
+          />
+        )}
+
+        {scene === "navigation" && destination && (
+          <Navigation
+            destination={destination}
+            preferences={preferences}
+            floor={floor}
+            onClose={() => {
+              setDestination(null);
+              go("map");
+            }}
+            onArrive={arrive}
+          />
+        )}
+
+        {scene === "connected" && destination && (
+          <section
+            className={`connected ${sessionStarted ? "session-active" : ""} ${ending ? "session-ending" : ""}`}
+          >
+            <div className="scene-heading">
+              <div className="eyebrow">
+                {destination.kind === "seat"
+                  ? "A LITTLE SPACE, JUST FOR YOU"
+                  : "TWO LIGHTS. ONE NEW CHAPTER."}
+              </div>
+              <h1>
+                {sessionStarted
+                  ? "Make room for a good chapter."
+                  : "You’re right where you belong."}
+              </h1>
+              <p>
+                {destination.area} · {floor}F
+              </p>
+            </div>
+            <div
+              className={`desk-world connection-world ${destination.kind === "seat" ? "solo-desk" : ""}`}
+            >
+              <PixelScene scene="desk" value={ending ? 0 : 1} />
+              <Coffee className="desk-coffee celebration-coffee" />
+              <Lamp on={!ending} className="connected-lamp first-lamp" />
+              {destination.kind === "partner" && (
+                <Lamp
+                  on={!ending}
+                  className="connected-lamp second-lamp"
+                  color={SUBJECT_COLORS[SUBJECTS.indexOf(destination.subject)]}
+                />
+              )}
+              <div className="coffee-welcome">
+                <span>Freshly brewed. Just for you.</span>
+                <PixelIcon name="spark" />
+              </div>
+            </div>
+            {!sessionStarted ? (
+              <div className="parchment connected-dialogue">
+                <div className="connected-decoration">
+                  <span />
+                  <PixelIcon name="spark" />
+                  <span />
+                </div>
+                <h2>
+                  {destination.kind === "seat"
+                    ? "Your Study Space Is Ready!"
+                    : "Study Partner Connected!"}
+                </h2>
+                <p>
+                  {destination.kind === "seat"
+                    ? "A quiet corner, a warm light, and a little time for yourself."
+                    : "Your lights have found each other. Enjoy your study time!"}
+                </p>
+                <Button onClick={() => setSessionStarted(true)}>
+                  Start Studying <PixelIcon name="book" />
+                </Button>
+              </div>
+            ) : (
+              <div className="quiet-session">
+                <PixelIcon name="leaf" />
+                <p>
+                  {preferences.mode === 0
+                    ? "Quiet company. No conversation needed."
+                    : "Good company. Unhurried thoughts."}
+                </p>
+                <span>The rest of this chapter is yours.</span>
+              </div>
+            )}
+            <button className="end-session text-button" onClick={endSession} disabled={ending}>
+              {ending ? "Until the next chapter…" : "End Session"} <span>↗</span>
+            </button>
+          </section>
+        )}
+      </div>
+
+      <footer className="site-footer">
+        <span>NOT ALONE. JUST QUIETLY TOGETHER.</span>
+        <div className="chapter">
+          <span className="chapter-line" />
+          {CHAPTERS[scene]}
+          <span className="chapter-line" />
+        </div>
+        <span className="footer-note">
+          {scene === "entrance"
+            ? "AN INTERACTIVE LIBRARY EXPERIENCE"
+            : "A LITTLE WORLD. ILLUSTRATIVE DATA."}
+        </span>
+      </footer>
+
+      {guide && (
+        <div className="modal-backdrop" onClick={() => setGuide(false)}>
+          <section
+            className="parchment field-guide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="guide-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="panel-close"
+              aria-label="Close field guide"
+              onClick={() => setGuide(false)}
+              autoFocus
+            >
+              <PixelIcon name="close" />
+            </button>
+            <div className="eyebrow">A NOTE BETWEEN THE PAGES</div>
+            <h2 id="guide-title">Welcome to your field guide.</h2>
+            <p>
+              Lamplight is a little world for finding compatible study company. Follow the light, at
+              your own pace.
+            </p>
+            <div className="guide-row">
+              <Lamp />
+              <div>
+                <strong>A lit lamp means this table is occupied.</strong>
+                <p>
+                  A student is already here and welcomes a study partner. The shade shows their
+                  subject; the light pattern shows their study mode.
+                </p>
+              </div>
+            </div>
+            <div className="guide-row">
+              <StudyTable />
+              <div>
+                <strong>An empty table has no lamp or student.</strong>
+                <p>
+                  Choose it for a study space of your own. Empty tables and occupied lamp tables are
+                  separate places.
+                </p>
+              </div>
+            </div>
+            <div className="guide-row">
+              <PixelIcon name="spark" />
+              <div>
+                <strong>Quiet comes first.</strong>
+                <p>
+                  Matching is based on study mode. Being open to socializing never overrides a
+                  Silent session.
+                </p>
+              </div>
+            </div>
+            <p className="prototype-note">
+              This is an interactive prototype. Students, seats, building layouts, invitations, and
+              walking routes are simulated. No live availability or indoor positioning is used. Your
+              choices stay in this visit only.
+            </p>
+            <Button onClick={() => setGuide(false)}>
+              Back to the library <PixelIcon name="arrow" />
+            </Button>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function PreferenceForm({
+  preferences: p,
+  setPreferences,
+  onContinue,
+}: {
+  preferences: Preferences;
+  setPreferences: React.Dispatch<React.SetStateAction<Preferences>>;
+  onContinue: () => void;
+}) {
+}) {
+  const [subjectNotice, setSubjectNotice] = useState("");
+  function update<K extends keyof Preferences>(key: K, value: Preferences[K]) {
+    setPreferences((old) => ({ ...old, [key]: value }));
+  }
+  function toggleSubject(subject: string) {
+    if (p.subjects.includes(subject))
+      update(
+        "subjects",
+        p.subjects.filter((s) => s !== subject),
+      );
+    else if (p.subjects.length < 2) {
+      update("subjects", [...p.subjects, subject]);
+      setSubjectNotice("");
+    } else setSubjectNotice("Two subjects is the limit. Unselect one to choose another.");
+  }
+  return (
+    <div className="preferences-form">
+      <div className="form-intro">
+        <h2>How does your chapter look today?</h2>
+        <p>A few small details, a more familiar kind of company.</p>
+      </div>
+      <div className="form-scroll">
+        <div className="study-mode-field">
+          <label className="field-label" htmlFor="study-mode">
+            <span>01</span> How quiet should your study session be?
+          </label>
+          <div className="mode-value">
+            <Lamp style={{ opacity: 0.8 + (p.mode / (MODES.length - 1)) * 0.2 }} />
+            <strong>{MODES[p.mode]}</strong>
+            <span>MOST IMPORTANT</span>
+          </div>
+          <div className="mode-slider">
+            <div className="slider-track" aria-hidden="true">
+              {MODES.map((mode, index) => (
+                <span
+                  key={mode}
+                  className="slider-tick"
+                  style={{ left: `${(index / (MODES.length - 1)) * 100}%` }}
+                />
+              ))}
+            </div>
+            <input
+              id="study-mode"
+              type="range"
+              min="0"
+              max={MODES.length - 1}
+              step="1"
+              value={p.mode}
+              onChange={(e) => update("mode", Number(e.target.value))}
+              aria-valuetext={MODES[p.mode]}
+            />
+            <div
+              className="slider-lamp"
+              style={{
+                left: `${5 + (p.mode / (MODES.length - 1)) * 90}%`,
+                filter: `brightness(${1 + (p.mode / (MODES.length - 1)) * 0.4})`,
+              }}
+            >
+              <Lamp />
+            </div>
+          </div>
+          <div className="slider-endpoints" aria-hidden="true">
+            <span>Quiet</span>
+            <span>Discussion</span>
+          </div>
+          <p className="mode-description">{MODE_DESCRIPTIONS[p.mode]}</p>
+        </div>
+        <div className="subject-heading">
+          <span className="field-label">
+            <span>02</span> What are you studying?
+          </span>
+          <small>CHOOSE UP TO TWO</small>
+        </div>
+        <div className="subjects">
+          {SUBJECTS.map((subject, i) => (
+            <button
+              className={`subject ${p.subjects.includes(subject) ? "selected" : ""}`}
+              key={subject}
+              aria-pressed={p.subjects.includes(subject)}
+              onClick={() => toggleSubject(subject)}
+            >
+              <PixelIcon name="book" />
+              <span>{subject}</span>
+              {p.subjects.includes(subject) && <PixelIcon name="check" />}
+              <i style={{ background: SUBJECT_COLORS[i] }} />
+            </button>
+          ))}
+        </div>
+        {subjectNotice && (
+          <p className="subject-notice" role="status">
+            {subjectNotice}
+          </p>
+        )}
+        <div className="preference-toggles">
+          <Toggle
+            label="Are you open to socializing?"
+            index="03"
+            value={p.social}
+            onChange={() => update("social", !p.social)}
+          />
+          <Toggle
+            label="Study with more than one person?"
+            index="04"
+            value={p.group}
+            onChange={() => update("group", !p.group)}
+          />
+        </div>
+        <p className="form-note">A friendly hello never takes priority over your quiet time.</p>
+      </div>
+      <div className="form-bottom">
+        <span>Make yourself comfortable.</span>
+        <Button onClick={onContinue}>
+          Continue <PixelIcon name="arrow" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Toggle({
+  label,
+  index,
+  value,
+  onChange,
+}: {
+  label: string;
+  index: string;
+  value: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <div className="toggle-row">
+      <span className="field-label">
+        <span>{index}</span>
+        {label}
+      </span>
+      <button
+        role="switch"
+        aria-checked={value}
+        aria-label={label}
+        className={`pixel-toggle ${value ? "on" : ""}`}
+        onClick={onChange}
+      >
+        <span className="toggle-knob" />
+        <span>{value ? "Yes" : "No"}</span>
+      </button>
+    </div>
+  );
+}
+
+function PullChain({ onPull, disabled }: { onPull: () => void; disabled: boolean }) {
+  const [drag, setDrag] = useState(0);
+  const start = useRef<number | null>(null);
+  const pulled = useRef(false);
+  function down(e: PointerEvent<HTMLButtonElement>) {
+    if (disabled) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = e.clientY;
+    pulled.current = false;
+  }
+  function move(e: PointerEvent<HTMLButtonElement>) {
+    if (start.current === null) return;
+    const distance = Math.max(0, Math.min(65, e.clientY - start.current));
+    setDrag(distance);
+    if (distance > 32 && !pulled.current) {
+      pulled.current = true;
+      onPull();
+    }
+  }
+  function up() {
+    if (start.current === null) return;
+    if (!pulled.current && drag < 8) onPull();
+    start.current = null;
+    setDrag(0);
+  }
+  return (
+    <button
+      className={`pull-chain ${drag ? "pulling" : ""}`}
+      aria-label="Pull the lamp chain"
+      disabled={disabled}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={() => {
+        start.current = null;
+        setDrag(0);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onPull();
+        }
+      }}
+    >
+      <span className="chain-wire" style={{ height: `${65 + drag}px` }} />
+      <span className="chain-end" style={{ top: `${64 + drag}px` }} />
+      <span className="chain-hint" style={{ top: `${90 + drag}px` }}>
+        ↓
+      </span>
+    </button>
+  );
+}
+
+function TableMarker({
+  place,
+  compatible = false,
+  selected = false,
+  invitation = "idle",
+  onSelect,
+}: {
+  place: Place;
+  compatible?: boolean;
+  selected?: boolean;
+  invitation?: string;
+  onSelect?: (place: Place) => void;
+}) {
+  const occupied = place.kind === "partner";
+  const className = `map-place ${place.kind} mode-${place.mode} ${compatible ? "compatible" : ""} ${selected ? "selected" : ""} ${selected && invitation === "waiting" ? "receiving" : ""} ${selected && invitation === "connected" ? "linked" : ""}`;
+  const style = { left: `${place.x}%`, top: `${place.y}%` };
+  const content = (
+    <>
+      <span className="place-halo" />
+      <StudyTable occupied={occupied} />
+      {occupied && (
+        <>
+          <Lamp color={SUBJECT_COLORS[SUBJECTS.indexOf(place.subject)]} />
+          <span className="noise-pattern" aria-hidden="true">
+            {Array.from({ length: place.mode + 1 }, (_, index) => (
+              <i key={index} />
+            ))}
+          </span>
+        </>
+      )}
+      {selected && <span className="selection-arrow">▼</span>}
+    </>
+  );
+  return onSelect ? (
+    <button
+      className={className}
+      style={style}
+      onClick={() => onSelect(place)}
+      aria-label={
+        occupied
+          ? `${MODES[place.mode]} lamp — occupied table, open to a study partner — ${place.subject}, ${place.area}${compatible ? ", compatible" : ""}`
+          : `Available Seat — empty table, ${place.area}`
+      }
+    >
+      {content}
+    </button>
+  ) : (
+    <div className={className} style={style} aria-hidden="true">
+      {content}
+    </div>
+  );
+}
+
+function Discovery({
+  preferences,
+  floor,
+  setFloor,
+  onNavigate,
+  onEdit,
+}: {
+  preferences: Preferences;
+  floor: number;
+  setFloor: (floor: number) => void;
+  onNavigate: (place: Place) => void;
+  onEdit: () => void;
+}) {
+  const [selected, setSelected] = useState<Place | null>(null);
+  const [invite, setInvite] = useState<"idle" | "waiting" | "connected" | "expired">("idle");
+  const [noResponse, setNoResponse] = useState(false);
+  const [floorMoving, setFloorMoving] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const timeout = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const places = getPlaces(floor, preferences.library);
+  const seats = places.filter((p) => p.kind === "seat").length;
+  const compatible = places.filter((p) => isCompatible(p, preferences)).length;
+  useEffect(() => () => timeout.current.forEach(clearTimeout), []);
+  useEffect(() => {
+    if (selected && matchMedia("(max-width: 760px)").matches) {
+      panel.current?.scrollIntoView({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        block: "nearest",
+      });
+    }
+  }, [selected]);
+  function resetInvite() {
+    timeout.current.forEach(clearTimeout);
+    timeout.current = [];
+    setInvite("idle");
+  }
+  function select(place: Place) {
+    resetInvite();
+    setSelected(place);
+  }
+  function explore() {
+    resetInvite();
+    setSelected(null);
+    if (matchMedia("(max-width: 760px)").matches) {
+      document.querySelector(".map-column")?.scrollIntoView({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+        block: "start",
+      });
+    }
+  }
+  function changeFloor(f: number) {
+    if (f === floor || floorMoving) return;
+    resetInvite();
+    setSelected(null);
+    setFloorMoving(true);
+    timeout.current.push(
+      setTimeout(() => {
+        setFloor(f);
+        setFloorMoving(false);
+      }, 300),
+    );
+  }
+  function send() {
+    if (!selected || invite === "waiting" || invite === "connected") return;
+    const target = selected;
+    setInvite("waiting");
+    timeout.current.push(
+      setTimeout(() => {
+        if (noResponse) setInvite("expired");
+        else {
+          setInvite("connected");
+          timeout.current.push(setTimeout(() => onNavigate(target), 1350));
+        }
+      }, 3000),
+    );
+  }
+  return (
+    <section className="discovery">
+      <div className="discovery-top">
+        <div>
+          <div className="eyebrow">THERE’S A LIGHT LIKE YOURS</div>
+          <h1>{preferences.library}</h1>
+        </div>
+        <button className="text-button edit-preferences" onClick={onEdit}>
+          <PixelIcon name="book" /> Your preferences <span>↗</span>
+        </button>
+      </div>
+      <div className="discovery-layout">
+        <div className="map-column">
+          <div className="floor-tabs" aria-label="Library floors">
+            {[1, 2, 3].map((f) => {
+              const data = getPlaces(f, preferences.library);
+              return (
+                <button
+                  key={f}
+                  className={floor === f ? "active" : ""}
+                  onClick={() => changeFloor(f)}
+                  aria-pressed={floor === f}
+                >
+                  <span className="floor-name">
+                    <PixelIcon name="stairs" />
+                    {f}F
+                  </span>
+                  <span className="floor-stats">
+                    <span>{data.filter((p) => p.kind === "seat").length} empty tables</span>{" "}
+                    <i>·</i>{" "}
+                    <span>
+                      {data.filter((p) => isCompatible(p, preferences)).length} compatible
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div
+            className={`map-frame ${floorMoving ? "floor-moving" : ""} ${invite === "waiting" ? "sending-light" : ""}`}
+          >
+            <span className="map-corner top-left" />
+            <span className="map-corner top-right" />
+            <span className="map-corner bottom-left" />
+            <span className="map-corner bottom-right" />
+            <div className="map-coordinate top">
+              N <span>↑</span>
+            </div>
+            <div
+              className={`map-inner ${selected ? "has-selection" : ""}`}
+              style={
+                {
+                  "--focus-x": `${selected?.x ?? 50}%`,
+                  "--focus-y": `${selected?.y ?? 50}%`,
+                } as CSSProperties
+              }
+            >
+              <PixelScene scene="map" value={floor} />
+              {places.map((place) => (
+                <TableMarker
+                  key={place.id}
+                  place={place}
+                  compatible={isCompatible(place, preferences)}
+                  selected={selected?.id === place.id}
+                  invitation={invite}
+                  onSelect={select}
+                />
+              ))}
+            </div>
+            <div className="map-plaque">
+              {floor}F ·{" "}
+              {floor === 1
+                ? "THE READING ROOMS"
+                : floor === 2
+                  ? "THE RESEARCH COLLECTION"
+                  : "THE QUIET STACKS"}
+            </div>
+          </div>
+          <p className="map-help">
+            Choose an empty table for yourself, or a lit lamp to join a student.
+          </p>
+        </div>
+        <aside className="discovery-aside">
+          {selected ? (
+            <div ref={panel} className="parchment partner-panel" aria-live="polite">
+              <button className="panel-close" aria-label="Close selection" onClick={explore}>
+                <PixelIcon name="close" />
+              </button>
+              <div className="eyebrow">
+                {selected.kind === "seat"
+                  ? "A CORNER TO CALL YOUR OWN"
+                  : isCompatible(selected, preferences)
+                    ? "A FAMILIAR KIND OF QUIET"
+                    : "A DIFFERENT STUDY RHYTHM"}
+              </div>
+              {selected.kind === "seat" ? (
+                <StudyTable className="panel-seat" />
+              ) : (
+                <Lamp
+                  color={SUBJECT_COLORS[SUBJECTS.indexOf(selected.subject)]}
+                  className="panel-lamp"
+                />
+              )}
+              <h2>{selected.kind === "seat" ? "Empty Table" : MODES[selected.mode]}</h2>
+              <p className="panel-area">
+                {selected.area} · {floor}F
+              </p>
+              {selected.kind === "partner" ? (
+                <>
+                  <p className="occupancy-note">
+                    This table is occupied. Their lamp is on because they welcome a study partner.
+                  </p>
+                  <div
+                    className={`compatibility-label ${isCompatible(selected, preferences) ? "match" : "different"}`}
+                  >
+                    <PixelIcon name={isCompatible(selected, preferences) ? "check" : "book"} />
+                    {isCompatible(selected, preferences)
+                      ? "Your study modes match"
+                      : "Different from your study mode"}
+                  </div>
+                  <dl className="partner-details">
+                    <div>
+                      <dt>Studying</dt>
+                      <dd>
+                        {selected.subject}
+                        {preferences.subjects.includes(selected.subject) && (
+                          <span className="shared-subject">A shared subject</span>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Company</dt>
+                      <dd>
+                        {preferences.group && selected.group
+                          ? "Small groups welcome"
+                          : "A pair, just the two of you"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Socializing</dt>
+                      <dd>
+                        {selected.mode === 0
+                          ? "Quiet company only"
+                          : selected.social && preferences.social
+                            ? "A hello is welcome"
+                            : "Here to focus"}
+                      </dd>
+                    </div>
+                    {selected.verified && (
+                      <div className="verified">
+                        <PixelIcon name="check" /> Verified student
+                      </div>
+                    )}
+                  </dl>
+                  {selected.mode === 0 && (
+                    <p className="quiet-note">
+                      Silent means no conversation, even when someone is open to socializing.
+                    </p>
+                  )}
+                  {invite === "idle" && (
+                    <Button onClick={send}>
+                      Send a Light <PixelIcon name="spark" />
+                    </Button>
+                  )}
+                  {invite === "waiting" && (
+                    <div className="invite-status">
+                      <Lamp />
+                      <strong>Waiting for their light…</strong>
+                      <span>A discreet little hello. No interruptions.</span>
+                      <button className="text-button" onClick={resetInvite}>
+                        Withdraw light
+                      </button>
+                    </div>
+                  )}
+                  {invite === "connected" && (
+                    <div className="invite-status connected-status">
+                      <PixelIcon name="spark" />
+                      <strong>Your lights have connected!</strong>
+                      <span>Let’s find your way to the desk.</span>
+                    </div>
+                  )}
+                  {invite === "expired" && (
+                    <div className="invite-status expired-status">
+                      <strong>Your light gently faded.</strong>
+                      <span>They may be focused. There are more lights to find.</span>
+                      <Button onClick={explore}>
+                        Keep exploring <PixelIcon name="arrow" />
+                      </Button>
+                      </Button>
+                    </div>
+                  )}
+                  {invite !== "waiting" && invite !== "connected" && (
+                    <label className="demo-reply">
+                      PROTOTYPE REPLY
+                      <select
+                        aria-label="Prototype invitation response"
+                        value={noResponse ? "none" : "accept"}
+                        onChange={(e) => setNoResponse(e.target.value === "none")}
+                      >
+                        <option value="accept">Accept after a moment</option>
+                        <option value="none">No response</option>
+                      </select>
+                    </label>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="seat-copy">
+                    No one is sitting here, and there is no lamp. Choose this empty table for your
+                    own study space.
+                  </p>
+                  <h3>Study here?</h3>
+                  <Button onClick={() => onNavigate(selected)}>
+                    Navigate <PixelIcon name="arrow" />
+                  </Button>
+                  <button className="text-button cancel-seat" onClick={explore}>
+                    Cancel
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="parchment discovery-intro">
+              <div className="eyebrow">A LIBRARY OF POSSIBILITIES</div>
+              <Lamp className="intro-lamp" />
+              <h2>
+                Somewhere in here,
+                <br />a light like yours.
+              </h2>
+              <p>
+                A table without a student or lamp is empty and available. A lit lamp means someone
+                is already studying there and welcomes your company.
+              </p>
+              <div className="room-count">
+                <span>
+                  <strong>{seats}</strong> empty tables
+                </span>
+                <span>
+                  <strong>{compatible}</strong> compatible lamps
+                </span>
+              </div>
+              <div className="current-mode">
+                <span>YOUR STUDY RHYTHM</span>
+                <strong>{MODES[preferences.mode]}</strong>
+                <p>{MODE_DESCRIPTIONS[preferences.mode]}</p>
+                <div className="session-preferences">
+                  {preferences.group ? "Small groups welcome" : "One study partner"} ·{" "}
+                  {preferences.mode === 0
+                    ? "No conversation"
+                    : preferences.social
+                      ? "Open to a hello"
+                      : "Here to focus"}
+                </div>
+                {preferences.subjects.length > 0 && (
+                  <div className="subject-preferences">{preferences.subjects.join(" · ")}</div>
+                )}
+              </div>
+            </div>
+          )}
+          <div className="map-legend">
+            <h3>READING THE ROOM</h3>
+            <div>
+              <span className="legend-lamp">
+                <Lamp />
+              </span>
+              <span>Occupied · open to a study partner</span>
+            </div>
+            <div>
+              <span className="legend-ring" />
+              <span>Your study mode matches</span>
+            </div>
+            <div>
+              <StudyTable />
+              <span>Empty table · available for you</span>
+            </div>
+            <div className="noise-legend">
+              {MODES.map((mode, index) => (
+                <span key={mode}>
+                  <span aria-hidden="true">{"·".repeat(index + 1)}</span>
+                  <small>{mode}</small>
+                </span>
+              ))}
+            </div>
+            <p>
+              Shade color = academic subject.
+              <br />
+              Study mode always comes first.
+            </p>
+          </div>
+        </aside>
+      </div>
+      <p className="prototype-caption">
+        <span className="status-pixel" /> A little imaginary library. All lamps, seats, and
+        availability are illustrative.
+      </p>
+    </section>
+  );
+}
+
+function Navigation({
+  destination,
+  preferences,
+  floor,
+  onClose,
+  onArrive,
+}: {
+  destination: Place;
+  preferences: Preferences;
+  floor: number;
+  onClose: () => void;
+  onArrive: () => void;
+}) {
+  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [reached, setReached] = useState(false);
+  const arrivalTriggered = useRef(false);
+  function finishWalk() {
+    if (arrivalTriggered.current) return;
+    arrivalTriggered.current = true;
+    setReached(true);
+    setPaused(true);
+    setProgress(100);
+    onArrive();
+  }
+  useEffect(() => {
+    if (paused || reached) return;
+    const timer = setInterval(() => setProgress((p) => Math.min(100, p + 1)), 160);
+    return () => clearInterval(timer);
+  }, [paused, reached]);
+  useEffect(() => {
+    if (progress >= 100) {
+      setReached(true);
+      setPaused(true);
+      const timer = setTimeout(finishWalk, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [progress]);
+  const point = routePoint(progress, destination);
+  const points = `50,94 50,90 58,90 58,${destination.y + 7} ${destination.x},${destination.y + 7} ${destination.x},${destination.y}`;
+  const places = getPlaces(floor, preferences.library);
+  return (
+    <section className="navigation">
+      <div className="scene-heading">
+        <div className="eyebrow">ONE STEP CLOSER</div>
+        <h1>{reached ? "Your desk is just here." : "Follow a little golden thread."}</h1>
+        <p>
+          {destination.area} — {floor}F
+        </p>
+      </div>
+      <button
+        className="navigation-close"
+        aria-label="Close navigation and cancel destination"
+        onClick={onClose}
+      >
+        <PixelIcon name="close" />
+      </button>
+      <div className="navigation-layout">
+        <div className="navigation-map map-frame">
+          <div
+            className="navigation-camera"
+            style={{
+              transform: `scale(${reached ? 1.4 : 1.08}) translate(${(50 - point.x) * 0.06}%, ${(50 - point.y) * 0.06}%)`,
+              transformOrigin: reached ? `${destination.x}% ${destination.y}%` : "50% 50%",
+              transitionDuration: reached ? "650ms" : "300ms",
+            }}
+          >
+            <PixelScene scene="map" value={floor} />
+            {places.map((place) => (
+              <TableMarker key={place.id} place={place} />
+            ))}
+            <svg className="route-overlay" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <polyline
+                points={points}
+                fill="none"
+                stroke="#c49a52"
+                strokeWidth="1"
+                opacity=".22"
+              />
+              <polyline
+                points={points}
+                fill="none"
+                stroke="#f0c674"
+                strokeWidth=".5"
+                strokeDasharray="1 1.4"
+              />
+            </svg>
+            <div
+              className="destination-marker"
+              style={{ left: `${destination.x}%`, top: `${destination.y}%` }}
+            >
+              <span>YOUR DESK</span>
+            </div>
+            <div className="walking-student" style={{ left: `${point.x}%`, top: `${point.y}%` }}>
+              <Student walking={!paused} />
+            </div>
+          </div>
+          <div className="map-plaque">
+            {preferences.library} · {floor}F
+          </div>
+        </div>
+        <div className="parchment navigation-dialogue">
+          <div className="eyebrow">
+            {destination.kind === "seat" ? "YOUR QUIET CORNER AWAITS" : "SOME GOOD COMPANY AWAITS"}
+          </div>
+          <PixelIcon name="stairs" />
+          <h2>
+            {reached
+              ? "You’ve found your place."
+              : paused
+                ? "A moment between the shelves."
+                : "A lovely little walk."}
+          </h2>
+          <p>
+            {reached
+              ? "The lamp is warm. The next chapter is yours."
+              : paused
+                ? "Take your time. Your golden thread will be here."
+                : "Past the bookshelves, through the reading room, toward a light like yours."}
+          </p>
+          <div className="walking-progress">
+            <span style={{ width: `${progress}%` }} />
+          </div>
+          <div className="progress-caption">
+            <span>
+              {reached
+                ? "AT YOUR DESTINATION"
+                : paused
+                  ? "TAKING A BREATHER"
+                  : "FOLLOWING THE GLOW"}
+            </span>
+            <span>{progress}%</span>
+          </div>
+          {!reached && (
+            <Button onClick={() => setPaused((p) => !p)}>
+              <PixelIcon name={paused ? "arrow" : "pause"} />
+              {paused ? "Continue walking" : "Pause walking"}
+            </Button>
+          )}
+          <Button className={reached ? "" : "secondary"} onClick={finishWalk}>
+            I’ve arrived <PixelIcon name="check" />
+          </Button>
+          <p className="prototype-note">A simulated stroll, not live indoor navigation.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default App;

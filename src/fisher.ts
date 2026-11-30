@@ -1,0 +1,22 @@
+/** Approved source artwork. Furniture/availability are illustrative, not surveyed. */
+export const FISHER_FLOORS = [
+  { id: 0, label: 'Ground', name: 'Ground Floor', src: '/fisher/pixel-1-clean.png', width: 1254, height: 1254 },
+  { id: 1, label: '1F', name: 'First Floor', src: '/fisher/pixel-2-clean.png', width: 1254, height: 1254 },
+  { id: 2, label: '2F', name: 'Second Floor', src: '/fisher/pixel-3-clean.png', width: 1086, height: 1449 },
+  { id: 3, label: '3F', name: 'Third Floor', src: '/fisher/pixel-4-clean.png', width: 1254, height: 1254 },
+  { id: 4, label: '4F', name: 'Fourth Floor', src: '/fisher/pixel-5-clean.png', width: 1254, height: 1254 },
+] as const;
+export function getFisherFloor(id: number) { return FISHER_FLOORS.find(f => f.id === id) ?? FISHER_FLOORS[1]; }
+export type IllustrativeTablePosition = { x: number; y: number; area: string };
+const positions = (points: number[][], area: string): IllustrativeTablePosition[] => points.map(([x, y]) => ({ x, y, area }));
+/** Centers of visible furniture in approved artwork, never a claim about actual tables or seating. */
+export const TABLE_POSITIONS: Record<number, IllustrativeTablePosition[]> = {
+  0: [...positions([[53.9,21.8],[61.7,21.8],[53.9,27.7],[61.7,27.7],[53.9,33.5],[61.7,33.5],[53.9,39.4],[61.7,39.4],[53.9,45.2],[61.7,45.2],[53.9,51.2],[61.7,51.2]], 'Illustrated central hall'), ...positions([[30.2,62],[30.2,72],[30.2,79]], 'Illustrated room 039')],
+  1: [...positions([[54.2,11],[60.6,11],[50.5,15.4],[64.5,15.4]], 'Apse'), ...positions([[53,26.8],[61.6,26.8],[53,35.4],[61.4,35.4],[53,50.7],[61.4,50.7]], 'Class of 1964 Reading Room'), ...positions([[45.6,67.1],[68.3,67.1],[54,74.8],[61.8,74.8],[46.2,82.7],[69,82.7]], 'Illustrated south stacks')],
+  2: [...positions([[54.8,11.8],[62,11.8],[43.7,21.3],[73,21.3]], 'Illustrated apse'), ...positions([[71.5,70.1],[77.5,70.1],[71.5,73.4],[77.5,73.4],[71.5,79.9],[77.5,79.9],[71.5,83.2],[77.5,83.2]], 'Illustrated south carrels')],
+  3: [...positions([[42.5,69.6],[53.7,69.6],[42.5,75.8],[53.7,75.8],[42.5,81.1],[53.7,81.1]], 'Illustrated south reading area'), ...positions([[62.4,68.2],[69.3,68.2],[62.4,72.1],[70.7,72.1],[62.4,76.1],[70.7,76.1],[62.4,80],[70.7,80]], 'Illustrated south carrels')],
+  4: [...positions([[42.3,73.5],[57,73.5],[42.3,81.8],[57,81.8]], 'Illustrated south reading area'), ...positions([[68,71],[73.6,71],[68,76],[73.6,76],[68,82.7],[73.6,82.7]], 'Illustrated south carrels')],
+};
+export const FISHER_ROUTE_VERIFIED = false;
+export const FISHER_MAP_NOTICE = 'Illustrative floor artwork. Table locations and availability are simulated; indoor routes are not verified.';
+export function illustrativeTables(floor: number): IllustrativeTablePosition[] { return TABLE_POSITIONS[floor] ?? TABLE_POSITIONS[1]; }
