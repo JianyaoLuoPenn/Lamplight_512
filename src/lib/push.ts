@@ -52,6 +52,13 @@ export async function enablePush(): Promise<"enabled" | "denied" | "unsupported"
   }
 }
 
+/** True when this device currently holds a push subscription. */
+export async function hasPushSubscription() {
+  if (pushPermission() !== "granted") return false;
+  const reg = await registration();
+  return !!(await reg?.pushManager.getSubscription());
+}
+
 /** Re-associates an existing device subscription with the signed-in account (no prompt). */
 export async function refreshPushRegistration() {
   if (pushPermission() !== "granted") return;

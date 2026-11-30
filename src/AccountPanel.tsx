@@ -4,7 +4,7 @@ import { Lamp, PixelIcon } from "./PixelArt";
 import { FLOORS, MODES, SCHOOLS } from "./data";
 import { api } from "./lib/api";
 import type { Lamplight } from "./lib/useLamplight";
-import { enablePush, isStandalone, pushPermission, pushSupported } from "./lib/push";
+import { enablePush, hasPushSubscription, isStandalone, pushSupported } from "./lib/push";
 import { formatDuration, lampColorFor, messageFor, passwordError, PARTNER_LABELS, type PreferenceVersion, type StudyRecord } from "./lib/rules";
 import { NicknameScreen } from "./AuthScreens";
 
@@ -126,31 +126,59 @@ export function StudyLog({ onClose, online }: { onClose: () => void; online: boo
   );
 }
 
+const PUSH_MESSAGES = {
+  enabled: "Lock-screen reminders are on for this device.",
+  denied: "Notifications are blocked. You can allow them in Settings → Notifications → Lamplight. In-app reminders still work.",
+  unsupported: "This browser can’t receive push reminders. In-app reminders still work while Lamplight is open.",
+  "not-installed": "On iPhone, add Lamplight to your Home Screen first (Share → Add to Home Screen), then open it from there.",
+  "no-key": "Push reminders aren’t configured for this deployment yet. In-app reminders still work.",
+  error: "We couldn’t register this device. Please try again.",
+} as const;
+
 function ReminderSettings({ lp }: { lp: Lamplight }) {
   const enabled = !!lp.me?.profile?.reminders_enabled;
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const permission = pushPermission();
+  const [subscribed, setSubscribed] = useState<boolean | null>(null);
+  const canPush = pushSupported();
+
+  useEffect(() => {
+    let live = true;
+    void hasPushSubscription().then((value) => { if (live) setSubscribed(value); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [enabled]);
+
+  /** Must run straight from the tap: iOS only shows the permission prompt during a user gesture. */
+  async function registerDevice() {
+    if (!canPush) return isStandalone() ? "unsupported" : "not-installed";
+    const outcome = await enablePush();
+    setSubscribed(outcome === "enabled");
+    return outcome;
+  }
+
   async function toggle() {
     setBusy(true);
     setStatus(null);
-    const result = await lp.actions.setReminders(!enabled);
+    if (enabled) {
+      const result = await lp.actions.setReminders(false);
+      setBusy(false);
+      if (!result.ok) setStatus(messageFor(result.code));
+      return;
+    }
+    const outcome = subscribed ? "enabled" : await registerDevice();
+    const result = await lp.actions.setReminders(true);
     setBusy(false);
-    if (!result.ok) setStatus(messageFor(result.code));
+    setStatus(!result.ok ? messageFor(result.code) : PUSH_MESSAGES[outcome]);
   }
-  async function allowPush() {
+
+  async function retryDevice() {
     setBusy(true);
-    const outcome = await enablePush();
+    setStatus(null);
+    const outcome = await registerDevice();
     setBusy(false);
-    setStatus({
-      enabled: "Lock-screen reminders are on for this device.",
-      denied: "Notifications are blocked. You can allow them in Settings → Notifications → Lamplight. In-app reminders still work.",
-      unsupported: "This browser can’t receive push reminders. In-app reminders still work while Lamplight is open.",
-      "not-installed": "On iPhone, add Lamplight to your Home Screen first (Share → Add to Home Screen), then open it from there.",
-      "no-key": "Push reminders aren’t configured for this deployment yet. In-app reminders still work.",
-      error: "We couldn’t register this device. Please try again.",
-    }[outcome]);
+    setStatus(PUSH_MESSAGES[outcome]);
   }
+
   return (
     <div className="lp-reminders">
       <div className="toggle-row">
@@ -161,12 +189,12 @@ function ReminderSettings({ lp }: { lp: Lamplight }) {
         </button>
       </div>
       <p className="lp-muted">A gentle note after each full hour you’ve been checked in. It never ends your session or frees your seat.</p>
-      {enabled && pushSupported() && permission !== "granted" && (
-        <button className="text-button" disabled={busy} onClick={() => void allowPush()}>
-          {isStandalone() ? "Allow lock-screen notifications" : "Lock-screen notifications (Home Screen app only)"} <PixelIcon name="arrow" />
+      {enabled && subscribed === false && (
+        <button className="text-button" disabled={busy || !lp.online} onClick={() => void retryDevice()}>
+          {canPush || isStandalone() ? "Turn on lock-screen notifications for this device" : "Lock-screen notifications (Home Screen app only)"} <PixelIcon name="arrow" />
         </button>
       )}
-      {enabled && permission === "granted" && <p className="lp-muted">Notifications allowed on this device.</p>}
+      {enabled && subscribed && !status && <p className="lp-muted">Lock-screen notifications are on for this device.</p>}
       {enabled && <p className="lp-fineprint">Push delivery depends on your network, iOS settings and Focus modes, and may not arrive exactly on the hour.</p>}
       {status && <p className="lp-muted" role="status">{status}</p>}
     </div>
