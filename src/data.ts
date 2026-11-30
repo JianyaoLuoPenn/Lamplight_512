@@ -1,7 +1,7 @@
-import { TABLE_POSITIONS } from "./fisher.ts";
 import { PENN_MAJORS } from "./penn-majors.ts";
 
-export const LIBRARIES = ["Fisher Fine Arts Library", "Van Pelt Library", "Biotech Commons"];
+/** First release: Fisher Fine Arts Library only. Van Pelt and Biotech Commons are intentionally not offered. */
+export const LIBRARIES = ["Fisher Fine Arts Library"];
 export const SUBJECTS = [
   "Computer Science",
   "Mathematics",
@@ -168,7 +168,10 @@ export type Place = {
   schoolGroupId: string; major: string; currentCourse: string; studyModeLevel: number;
   groupId?: string; members?: number; capacity?: number; availableSeats?: number;
   affiliation?: string; isOwn?: boolean; joinable?: boolean; fullReason?: string;
-  occupants?: { id: string; schoolGroupId: string; major: string; currentCourse?: string; studyModeLevel: number; social: boolean }[];
+  occupants?: {
+    id: string; schoolGroupId: string; major: string; currentCourse?: string; studyModeLevel: number; social: boolean;
+    nickname?: string; status?: "reserved" | "arrived"; partnerPreference?: "solo" | "one" | "multiple"; isMe?: boolean;
+  }[];
 };
 export function lampBrightness(level: number) {
   return [0.3, 0.46, 0.64, 0.82, 1][Math.max(0, Math.min(4, Math.round(level) - 1))];
@@ -194,40 +197,10 @@ export function floorSummary(places: Place[]) {
     socialTables: places.filter(place => place.kind === "partner" && place.joinable && place.social).length,
   };
 }
-export function getPlaces(floor: number, library: string): Place[] {
-  if (!FLOORS.some(f => f.id === floor)) return [];
-  const offset = Math.max(0, LIBRARIES.indexOf(library));
-  // Simulated table positions and occupancy, never live library availability.
-  const coordinates = TABLE_POSITIONS[floor] ?? [];
-  const partnerCount = [6,6,8,5,6][floor];
-  return coordinates.map(({x,y,area},i) => {
-    const mode = (i + floor + offset) % MODES.length;
-    const major = SUBJECTS[(i * 2 + floor + offset) % SUBJECTS.length];
-    return {id: `${offset}-${floor}-${i}`,kind: i < partnerCount ? "partner" : "seat",x,y,mode,studyModeLevel:mode+1,subject:major,major,schoolGroupId:schoolForMajor(major),currentCourse:["CIS 1200","MATH 1400","BIO 1010"][i%3],area,capacity:i % 5 === 4 ? 6 : 4,group:true,social:false,verified:true};
-  });
-}
 export function matchReason(a: number, b: number) {
   const difference = Math.abs(a-b);
   return difference===0 ? "Excellent Match" : difference===1 ? "Good Match" : difference===2 ? "Different Preferences" : "Poor Match";
 }
 export function isCompatible(place: Place, preferences: Preferences) {
   return place.kind === "partner" && Math.abs(place.studyModeLevel-preferences.studyModeLevel)<=1;
-}
-
-// A deliberately simulated corridor route, not indoor positioning.
-export function routePoint(progress: number, place: Place) {
-  const points = [
-    [50, 94],
-    [50, 90],
-    [58, 90],
-    [58, place.y + 7],
-    [place.x, place.y + 7],
-    [place.x, place.y],
-  ];
-  const segment = Math.min(points.length - 2, Math.floor((progress / 100) * (points.length - 1)));
-  const local = Math.min(1, (progress / 100) * (points.length - 1) - segment);
-  return {
-    x: points[segment][0] + (points[segment + 1][0] - points[segment][0]) * local,
-    y: points[segment][1] + (points[segment + 1][1] - points[segment][1]) * local,
-  };
 }

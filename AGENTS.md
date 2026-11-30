@@ -35,3 +35,15 @@ This project uses **Tailwind CSS v4** through the `@tailwindcss/vite` plugin con
 `src/main.tsx` imports `src/index.css`, so global font wiring belongs in `src/index.css`. Keep CSS `@import` statements first, then add any `@font-face` rules and font-family defaults there.
 
 Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascade layer overrides every layer regardless of specificity. Put global element styles, such as resets and defaults for `body`, headings, `button`, or `input`, inside `@layer base { ... }` so utility classes on those elements still apply. Tailwind's Preflight already applies `box-sizing: border-box`, removes default margins, and sets `font: inherit` on form controls, so do not repeat those rules.
+
+## Multi-agent handoff (Lamplight multiplayer PWA work)
+
+This project may be developed alternately by Claude Code and Codex. Before starting any work:
+
+1. Read `docs/REQUIREMENTS.md` (confirmed product rules; change only with explicit user confirmation).
+2. Read `docs/HANDOFF.md` (latest progress, test results, open tasks, environment state).
+3. Verify the actual state against the code and `git status` / `git log` before trusting either file.
+
+Keep `docs/HANDOFF.md` updated after each feature stage, key test result, blocker, and before ending a session. Never record secrets in it. The development branch is `feature/multiplayer-pwa`; do not merge into `main` or deploy production without explicit user approval.
+
+Note: the Figma Make dev-server notes above apply only inside Figma Make. Outside Figma, run `pnpm dev` (see README.md).

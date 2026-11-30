@@ -1,0 +1,333 @@
+// Pure product rules shared by the UI and unit tests. No React or network code.
+// The database is the authority for every seat decision; these helpers only
+// describe server state and pre-check UI affordances.
+import { academicLampColor, type Place, type Preferences } from "../data.ts";
+
+export type PartnerPreference = "solo" | "one" | "multiple";
+export type PublicMemberStatus = "reserved" | "arrived";
+
+export type PublicMember = {
+  member_id: string;
+  nickname: string;
+  school_group_id: string;
+  major: string;
+  course: string;
+  lamp_color: string;
+  study_mode_level: number;
+  partner_preference: PartnerPreference;
+  open_to_connect: boolean;
+  status: PublicMemberStatus;
+  is_me: boolean;
+};
+
+export type ServerTable = {
+  id: string;
+  floor: number;
+  position_index: number;
+  area: string;
+  x: number;
+  y: number;
+  capacity: number;
+  group_id: string | null;
+  members: PublicMember[];
+};
+
+export type LibraryState = {
+  server_now: string;
+  library: { id: string; name: string; is_open: boolean } | null;
+  tables: ServerTable[];
+};
+
+export type PreferenceVersion = {
+  id: string;
+  created_at: string;
+  study_mode_level: number;
+  school_group_id: string;
+  major: string;
+  course: string;
+  lamp_color: string;
+  partner_preference: PartnerPreference;
+  open_to_connect: boolean;
+  adopted_from: string | null;
+};
+
+export type MembershipSnapshot = {
+  nickname: string;
+  school_group_id: string;
+  major: string;
+  course: string;
+  lamp_color: string;
+  study_mode_level: number;
+  partner_preference: PartnerPreference;
+  open_to_connect: boolean;
+};
+
+export type Membership = {
+  id: string;
+  group_id: string;
+  table_id: string;
+  status: "reserved" | "arrived" | "expired" | "left";
+  reserved_at: string;
+  reserve_expires_at: string;
+  arrived_at: string | null;
+  ended_at: string | null;
+  end_reason: string | null;
+  preference_version_id: string;
+  snapshot: MembershipSnapshot;
+  table?: { id: string; library_id: string; floor: number; area: string; x: number; y: number; capacity: number };
+  members?: PublicMember[];
+};
+
+export type MyState = {
+  server_now: string;
+  user_id: string;
+  profile: { nickname: string; reminders_enabled: boolean } | null;
+  latest_preference: PreferenceVersion | null;
+  membership: Membership | null;
+};
+
+export type StudyRecord = {
+  id: string;
+  membership_id: string;
+  library_id: string;
+  library_name: string;
+  table_id: string;
+  floor: number;
+  area: string;
+  started_at: string;
+  ended_at: string;
+  duration_seconds: number;
+  end_reason: "finished" | "swapped";
+  end_requested_at: string | null;
+  synced_at: string;
+};
+
+export const RESERVATION_MS = 3 * 60_000;
+export const DEFAULT_LAMP_COLOR = "#3f6d50";
+export const AVAILABILITY_NOTICE = "Availability reflects Lamplight check-ins, not live seat sensors. Actual seats may differ.";
+export const CROWDING_NOTICE = "Some people at this table prefer fewer study partners.";
+export const SOLO_NOTICE = "Someone here prefers to study solo. Sharing a table isn’t an invitation to chat — please keep to yourself unless they say hello.";
+export const DISCLOSURE_NOTICE = "When you join, your nickname and this session’s preferences (school, major, course, discussion level, partner preference, open to connecting) are shown to other signed-in Lamplight users at this table. Your email and history stay private.";
+
+// ---------------------------------------------------------------------------
+// Partner preference
+// ---------------------------------------------------------------------------
+/** Soft preference only. "multiple" is never a hard cap (six-seat tables stay fully usable). */
+export function partnerLimit(preference: PartnerPreference): number {
+  return preference === "solo" ? 1 : preference === "one" ? 2 : Number.POSITIVE_INFINITY;
+}
+
+/** Maps the form's existing maxGroupSize semantics (1 / 2 / internal 4) to the stored preference. */
+export function partnerPreferenceFromSize(maxGroupSize: number): PartnerPreference {
+  return maxGroupSize <= 1 ? "solo" : maxGroupSize === 2 ? "one" : "multiple";
+}
+
+export function sizeFromPartnerPreference(preference: PartnerPreference): number {
+  return preference === "solo" ? 1 : preference === "one" ? 2 : 4;
+}
+
+export const PARTNER_LABELS: Record<PartnerPreference, string> = {
+  solo: "Just me",
+  one: "One study partner",
+  multiple: "Multiple study partners",
+};
+
+// ---------------------------------------------------------------------------
+// Preferences <-> server
+// ---------------------------------------------------------------------------
+export function lampColorFor(schoolGroupId: string, major: string) {
+  return academicLampColor(schoolGroupId, major) ?? DEFAULT_LAMP_COLOR;
+}
+
+export type PreferencePayload = {
+  p_study_mode_level: number;
+  p_school_group_id: string;
+  p_major: string;
+  p_course: string;
+  p_lamp_color: string;
+  p_partner_preference: PartnerPreference;
+  p_open_to_connect: boolean;
+};
+
+export function preferencesToPayload(p: Preferences): PreferencePayload {
+  const level = Math.max(1, Math.min(5, Math.round(p.studyModeLevel)));
+  const major = p.major.trim().slice(0, 80);
+  return {
+    p_study_mode_level: level,
+    p_school_group_id: p.schoolGroupId,
+    p_major: major,
+    p_course: p.currentCourse.trim().slice(0, 30),
+    p_lamp_color: lampColorFor(p.schoolGroupId, major),
+    p_partner_preference: partnerPreferenceFromSize(p.maxGroupSize),
+    p_open_to_connect: p.social,
+  };
+}
+
+export function versionToPreferences(v: PreferenceVersion | MembershipSnapshot, library: string): Preferences {
+  const maxGroupSize = sizeFromPartnerPreference(v.partner_preference);
+  return {
+    library,
+    schoolGroupId: v.school_group_id,
+    major: v.major,
+    currentCourse: v.course,
+    studyModeLevel: v.study_mode_level,
+    mode: v.study_mode_level - 1,
+    maxGroupSize,
+    subjects: [],
+    social: v.open_to_connect,
+    group: maxGroupSize > 1,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Tables
+// ---------------------------------------------------------------------------
+export function tableOccupancy(table: Pick<ServerTable, "capacity" | "members">) {
+  const occupied = table.members.length; // reserved ("on the way") members hold a seat too
+  return { occupied, capacity: table.capacity, free: Math.max(0, table.capacity - occupied) };
+}
+
+/** Non-blocking: true when someone already at the table prefers fewer people than there would be. */
+export function crowdingWarning(members: Pick<PublicMember, "partner_preference" | "is_me">[], countAfterJoin: number) {
+  return members.some((m) => !m.is_me && partnerLimit(m.partner_preference) < countAfterJoin);
+}
+
+export function hasSoloMember(members: Pick<PublicMember, "partner_preference" | "is_me">[]) {
+  return members.some((m) => !m.is_me && m.partner_preference === "solo");
+}
+
+export function tableToPlace(table: ServerTable, opts: { canAct: boolean; ownTableId: string | null }): Place {
+  const { occupied, free, capacity } = tableOccupancy(table);
+  const isOwn = opts.ownTableId === table.id;
+  const first = table.members[0];
+  const joinable = opts.canAct && !isOwn && free > 0;
+  return {
+    id: table.id,
+    kind: occupied > 0 ? (free > 0 || isOwn ? "partner" : "unavailable") : "seat",
+    x: Number(table.x),
+    y: Number(table.y),
+    mode: (first?.study_mode_level ?? 3) - 1,
+    studyModeLevel: first?.study_mode_level ?? 3,
+    subject: first?.major ?? "",
+    area: table.area,
+    group: occupied > 0,
+    social: table.members.some((m) => m.open_to_connect),
+    verified: false,
+    schoolGroupId: first?.school_group_id ?? "",
+    major: first?.major ?? "",
+    currentCourse: first?.course ?? "",
+    groupId: table.group_id ?? undefined,
+    members: occupied,
+    capacity,
+    availableSeats: free,
+    isOwn,
+    joinable,
+    fullReason: free === 0 && !isOwn ? "No seats available" : undefined,
+    occupants: table.members.map((m) => ({
+      id: m.member_id,
+      schoolGroupId: m.school_group_id,
+      major: m.major,
+      currentCourse: m.course,
+      studyModeLevel: m.study_mode_level,
+      social: m.open_to_connect,
+      nickname: m.nickname,
+      status: m.status,
+      partnerPreference: m.partner_preference,
+      isMe: m.is_me,
+    })),
+  };
+}
+
+export function floorFreeSeats(tables: ServerTable[], floor: number) {
+  return tables.filter((t) => t.floor === floor).reduce((sum, t) => sum + tableOccupancy(t).free, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Time (always derived from persisted server timestamps)
+// ---------------------------------------------------------------------------
+/** Offset to add to Date.now() to approximate server time. */
+export function clockOffset(serverNowIso: string, requestStartedAt: number, responseAt: number) {
+  const midpoint = (requestStartedAt + responseAt) / 2;
+  return Date.parse(serverNowIso) - midpoint;
+}
+
+export function reservationRemainingMs(expiresAtIso: string, nowMs: number, offsetMs: number) {
+  // Clamp to the hold length so clock jitter never shows more than 3:00.
+  return Math.min(RESERVATION_MS, Math.max(0, Date.parse(expiresAtIso) - (nowMs + offsetMs)));
+}
+
+export function elapsedStudyMs(arrivedAtIso: string | null, nowMs: number, offsetMs: number) {
+  if (!arrivedAtIso) return 0;
+  return Math.max(0, nowMs + offsetMs - Date.parse(arrivedAtIso));
+}
+
+export function completedHours(arrivedAtIso: string | null, nowMs: number, offsetMs: number) {
+  return Math.floor(elapsedStudyMs(arrivedAtIso, nowMs, offsetMs) / 3_600_000);
+}
+
+export function formatCountdown(ms: number) {
+  const total = Math.ceil(Math.max(0, ms) / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+export function formatDuration(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+  if (s >= 60) return `${Math.floor(s / 60)}m ${s % 60}s`;
+  return `${s}s`;
+}
+
+// ---------------------------------------------------------------------------
+// In-app hourly reminder (foreground only; Web Push covers the lock screen)
+// ---------------------------------------------------------------------------
+/** Returns the hour to announce, or null. Announces only the latest completed hour, never a backlog. */
+export function inAppReminderHour(hours: number, lastAnnounced: number) {
+  return hours >= 1 && hours > lastAnnounced ? hours : null;
+}
+
+// ---------------------------------------------------------------------------
+// Offline "End study" (one pending end per specific session)
+// ---------------------------------------------------------------------------
+export type PendingEnd = {
+  membershipId: string;
+  requestId: string;
+  endedAt: string; // the user's intent time (server-clock estimate)
+  createdAt: string;
+  arrivedAt: string | null;
+  area: string;
+  floor: number;
+  schoolGroupId: string;
+  major: string;
+};
+
+/** A pending end never applies to a different (newer) session. */
+export function pendingEndAppliesTo(pending: PendingEnd | null, membership: Pick<Membership, "id"> | null) {
+  return !!pending && !!membership && pending.membershipId === membership.id;
+}
+
+/** Server outcomes after which the pending end can be dropped. */
+export function pendingEndSettled(result: { ok: boolean; code?: string }) {
+  return result.ok || result.code === "not_found";
+}
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+const MESSAGES: Record<string, string> = {
+  table_full: "That table just filled up. Your current seat (if any) is unchanged.",
+  table_not_found: "That table isn’t open on Lamplight.",
+  already_has_seat: "You already hold a seat. Return to it, or swap from the map while studying.",
+  profile_required: "Choose a nickname first.",
+  preferences_required: "Visit the front desk to confirm your preferences first.",
+  reservation_expired: "Your held seat was released after 3 minutes. Pick a table again when you’re ready.",
+  membership_ended: "That session already ended.",
+  invalid_nickname: "Nicknames are 1–24 characters, without an @.",
+  invalid_preferences: "Some preferences look invalid. Please check them again.",
+  not_found: "That session couldn’t be found. It may have ended on another device.",
+  offline: "You’re offline. This needs a connection so the library can confirm it.",
+  network: "We couldn’t reach Lamplight. Your seat and timer are unchanged — try again.",
+};
+
+export function messageFor(code: string | undefined) {
+  return (code && MESSAGES[code]) || "Something went wrong. Please try again.";
+}

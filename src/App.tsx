@@ -1,307 +1,342 @@
-import {
-  useEffect,
-  useId,
-  useReducer,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent,
-} from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
+import { Coffee, Lamp, PixelIcon, PixelScene, StudyTable } from "./PixelArt";
 import {
-  Coffee,
-  Lamp,
-  PixelIcon,
-  PixelScene,
-  StudyTable,
-} from "./PixelArt";
-import {
-  isCompatible,
-  MODE_DESCRIPTIONS,
-  MODES,
-  SCHOOLS,
-  FLOORS,
-  schoolForMajor,
-  academicLampColor,
-  normalizeMajor,
-  tableMatchesMajor,
-  floorSummary,
-  lampBrightness,
-  tableLampAppearance,
-  matchReason,
-  type Place,
-  type Preferences,
+  MODE_DESCRIPTIONS, MODES, SCHOOLS, FLOORS, LIBRARIES, schoolForMajor, academicLampColor,
+  tableMatchesMajor, lampBrightness, tableLampAppearance, matchReason, type Place, type Preferences,
 } from "./data";
-import { createWorld, floorPlaces, joinEligibility, worldReducer, type Scene, type World } from "./session";
-import { CompletedScreen, DemoControls, MatchedScreen, SessionConfirmation, StudyClock, StudyRoom, WaitingRoom } from "./StudyScreens";
+import { defaultPreferences, type Scene } from "./session";
+import { CompletedScreen, MatchedScreen, SessionConfirmation, StudyClock, StudyRoom } from "./StudyScreens";
 import { PixelSlider } from "./PixelSlider";
 import { MajorAutocomplete } from "./MajorAutocomplete";
 import { FisherMap, type MapView } from "./FisherMap";
+import { NicknameScreen, SignInScreen } from "./AuthScreens";
+import { AccountPanel, PreferenceHistory, StudyLog } from "./AccountPanel";
+import { UpdatePrompt } from "./UpdatePrompt";
+import { useLamplight, type Lamplight } from "./lib/useLamplight";
+import { readLocal, writeLocal } from "./lib/storage";
+import {
+  AVAILABILITY_NOTICE, CROWDING_NOTICE, DISCLOSURE_NOTICE, SOLO_NOTICE, PARTNER_LABELS,
+  completedHours, crowdingWarning, floorFreeSeats, formatCountdown, hasSoloMember, inAppReminderHour,
+  messageFor, pendingEndAppliesTo, reservationRemainingMs, tableOccupancy, tableToPlace, versionToPreferences,
+  type Membership, type ServerTable,
+} from "./lib/rules";
 import "./v2.css";
 
-const CHAPTERS: Record<Scene, string> = {
+const CHAPTERS: Partial<Record<Scene, string>> = {
   entrance: "I. THE THRESHOLD",
-  reception: "II. A WARM WELCOME",
-  lamp: "III. A LITTLE LIGHT",
-  map: "IV. FIND YOUR PEOPLE",
-  navigation: "VI. FOLLOW THE GLOW",
-  waiting: "V. A QUIET HELLO",
+  signin: "II. THE REGISTER",
+  nickname: "II. THE REGISTER",
   matched: "VII. A BRIGHTER CHAPTER",
-  study: "VIII. YOUR STUDY CHAPTER",
-  completed: "IX. A CHAPTER COMPLETE",
 };
+const LIBRARY_NAME = LIBRARIES[0];
 
-function Button({
-  children,
-  onClick,
-  className = "",
-  disabled = false,
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  className?: string;
-  disabled?: boolean;
+function Button({ children, onClick, className = "", disabled = false }: {
+  children: React.ReactNode; onClick: () => void; className?: string; disabled?: boolean;
 }) {
-  return (
-    <button className={`wood-button ${className}`} onClick={onClick} disabled={disabled}>
-      {children}
-    </button>
-  );
+  return <button className={`wood-button ${className}`} onClick={onClick} disabled={disabled}>{children}</button>;
+}
+
+function floorLabel(floor: number) { return FLOORS.find((f) => f.id === floor)?.label ?? `${floor}F`; }
+
+function ConfigMissing() {
+  return <main className="app scene-entrance"><section className="auth-scene"><div className="parchment auth-card">
+    <div className="eyebrow">THE LIBRARY IS CLOSED</div>
+    <h2>Lamplight isn’t connected yet.</h2>
+    <p>Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then rebuild. See README.md.</p>
+  </div></section></main>;
 }
 
 function App() {
-  const [world, dispatch] = useReducer(worldReducer, undefined, () => createWorld());
-  const student = world.students[world.activeId];
-  const { scene, preferences, floor, destination } = student;
-  const joinedGroup = student.sessionId ? world.groups[student.sessionId] : undefined;
-  const navigationFloor = joinedGroup?.floor ?? floor;
-  const navigationPreferences = joinedGroup ? { ...preferences, library: joinedGroup.library } : preferences;
-  const [mapMemory, setMapMemory] = useState<Record<string, { view: MapView; selectedId: string | null }>>({});
-  const memoryKey = `${student.id}:${floor}`;
-  const mapMemoryValue = mapMemory[memoryKey] ?? { view: { zoom: 1, x: 50, y: 50 }, selectedId: null };
-  function updateMapMemory(patch: Partial<typeof mapMemoryValue>) { setMapMemory((old) => ({ ...old, [memoryKey]: { ...(old[memoryKey] ?? mapMemoryValue), ...patch } })); }
+  const lp = useLamplight();
+  if (!lp.configured) return <ConfigMissing />;
+  return <LamplightApp lp={lp} />;
+}
+
+function LamplightApp({ lp }: { lp: Lamplight }) {
+  const [scene, setScene] = useState<Scene>("entrance");
+  const [preferences, setPreferencesState] = useState<Preferences>(defaultPreferences);
+  const [floor, setFloorState] = useState(1);
+  const [now, setNow] = useState(Date.now());
+  const [toast, setToast] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"account" | "history" | "log" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [mapMemory, setMapMemory] = useState<Record<number, { view: MapView; selectedId: string | null }>>({});
   const [transition, setTransition] = useState(false);
   const [entering, setEntering] = useState(false);
   const [doors, setDoors] = useState(0);
   const [guide, setGuide] = useState(false);
-  const guideButton = useRef<HTMLButtonElement>(null);
-  const lit = student.lampLitAt !== null;
   const [lampPulse, setLampPulse] = useState(false);
+  const [lit, setLit] = useState(false);
   const [editingFrom, setEditingFrom] = useState<"lamp" | "map" | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const guideButton = useRef<HTMLButtonElement>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const later = (action: () => void, ms: number) => {
-    const timer = setTimeout(action, ms);
-    timers.current.push(timer);
-    return timer;
-  };
+  const selfEnding = useRef(false);
+  const later = (action: () => void, ms: number) => { const t = setTimeout(action, ms); timers.current.push(t); return t; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // One clock for display only; every duration is derived from server timestamps.
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { document.title = "Lamplight — Find your people. Follow the light."; }, []);
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); if (scene !== "lamp") setLampPulse(false); }, [scene]);
+
+  // A session ended offline is treated as ended locally until the server confirms.
+  const rawMembership = lp.membership;
+  const locallyEnded = pendingEndAppliesTo(lp.pendingEnd, rawMembership);
+  const reservationLeft = rawMembership?.status === "reserved" ? reservationRemainingMs(rawMembership.reserve_expires_at, now, lp.offset) : null;
+  const membership: Membership | null = rawMembership && !locallyEnded && (rawMembership.status === "arrived" || (reservationLeft ?? 0) > 0) ? rawMembership : null;
+  const profile = lp.me && lp.me.user_id === lp.userId ? lp.me.profile : undefined; // undefined = not loaded yet
+  const canAct = lp.online;
+
+  // Ask the server as soon as a hold runs out, rather than waiting for the poll.
+  useEffect(() => { if (reservationLeft === 0) void lp.actions.refresh(); }, [reservationLeft === 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Restore the latest saved preferences whenever they change and the form is not open.
+  const latestId = lp.me?.latest_preference?.id;
   useEffect(() => {
-    const clock = setInterval(() => dispatch({ type: "TICK", now: Date.now() }), 250);
-    return () => clearInterval(clock);
-  }, []);
+    if (scene === "reception" || !lp.me?.latest_preference) return;
+    setPreferencesState(versionToPreferences(lp.me.latest_preference, LIBRARY_NAME));
+  }, [latestId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const flash = useCallback((text: string) => { setToast(text); later(() => setToast((t) => (t === text ? null : t)), 6500); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function go(next: Scene) {
+    setTransition(true);
+    later(() => { setScene(next); setTransition(false); window.scrollTo({ top: 0, behavior: "instant" }); }, 360);
+  }
+
+  function sceneForAccount(): Scene {
+    if (!lp.userId) return "signin";
+    if (profile === null) return "nickname";
+    if (membership?.status === "reserved") return "navigation";
+    if (membership?.status === "arrived") return "study";
+    return "reception";
+  }
+
+  // Route away from sign-in / nickname once the account is ready.
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-    if (scene !== "lamp") setLampPulse(false);
-  }, [scene, student.id]);
+    if (scene === "signin" && lp.userId && profile !== undefined) setScene(profile ? sceneForAccount() : "nickname");
+    if (scene === "nickname" && profile) setScene(sceneForAccount());
+    if (!lp.userId && lp.authReady && !["entrance", "signin"].includes(scene)) setScene("entrance");
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reopening the app (or tapping a reminder) restores the current session once.
+  const restored = useRef(false);
   useEffect(() => {
-    document.title = "Lamplight — Find your people. Follow the light.";
-  }, []);
+    if (restored.current || !membership || scene !== "entrance") return;
+    restored.current = true;
+    setFloorState(membership.table?.floor ?? 1);
+    setScene(membership.status === "arrived" ? "study" : "navigation");
+  }, [membership, scene]);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === "lamplight-resume" && membership) setScene(membership.status === "arrived" ? "study" : "navigation");
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [membership]);
+
+  // React to server-side changes: expiry, arrival or ending from another device.
+  const previous = useRef<Membership | null>(null);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = membership;
+    if (selfEnding.current) return;
+    if (before && !membership && ["navigation", "study", "matched"].includes(scene) && !locallyEnded) {
+      flash(before.status === "reserved" ? messageFor("reservation_expired") : "Your study session ended on another device.");
+      setScene("map");
+    } else if (membership?.status === "arrived" && scene === "navigation") {
+      setScene("study");
+    }
+  }, [membership?.id, membership?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // In-app hourly reminder (foreground). Lock-screen reminders come from Web Push.
+  useEffect(() => {
+    if (!membership || membership.status !== "arrived" || !lp.me?.profile?.reminders_enabled) return;
+    const hours = completedHours(membership.arrived_at, now, lp.offset);
+    const last = readLocal<number>(lp.userId, `announced:${membership.id}`) ?? 0;
+    const hour = inAppReminderHour(hours, last);
+    if (hour) {
+      writeLocal(lp.userId, `announced:${membership.id}`, hour);
+      flash(`You’ve studied for ${hour === 1 ? "1 hour" : `${hour} hours`}. Your seat is still yours.`);
+    }
+  }, [now, membership, lp.me?.profile?.reminders_enabled, lp.offset, lp.userId, flash]);
+
   useEffect(() => {
     if (!guide) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setGuide(false);
-      if (event.key === "Tab") {
-        const controls = Array.from(
-          document.querySelectorAll<HTMLButtonElement>(".field-guide button"),
-        );
-        const first = controls[0];
-        const last = controls[controls.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setGuide(false); };
     document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-      guideButton.current?.focus();
-    };
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = previousOverflow; guideButton.current?.focus(); };
   }, [guide]);
-  function go(next: Scene) {
-    const actorId = student.id;
-    setTransition(true);
-    later(() => {
-      dispatch({ type: "GO", scene: next, actorId });
-      setTransition(false);
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }, 360);
-  }
-  function setPreferences(value: React.SetStateAction<Preferences>) {
-    dispatch({
-      type: "PREFERENCES",
-      actorId: student.id,
-      preferences: typeof value === "function" ? value(preferences) : value,
-    });
-  }
-  function setFloor(value: number) {
-    setMapMemory(old => ({...old,[`${student.id}:${value}`]:{view:{zoom:1,x:50,y:50},selectedId:null}}));
-    dispatch({ type: "FLOOR", floor: value, actorId: student.id });
-  }
+
   function enter() {
     if (entering) return;
     setEntering(true);
     const start = performance.now();
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    function open(now: number) {
-      const progress = Math.min(1, (now - start) / (reduce ? 100 : 1300));
+    function open(t: number) {
+      const progress = Math.min(1, (t - start) / (reduce ? 100 : 1300));
       setDoors(progress);
       if (progress < 1) requestAnimationFrame(open);
     }
     requestAnimationFrame(open);
-    later(() => go("reception"), reduce ? 200 : 1550);
+    later(() => { setEntering(false); setDoors(0); const next = sceneForAccount(); if (membership) setFloorState(membership.table?.floor ?? 1); go(next); }, reduce ? 200 : 1550);
   }
-  function finishPreferences() {
-    if (transition) return;
+
+  async function finishPreferences() {
+    if (transition || busy) return;
+    setSaveError(null);
+    if (!canAct) { setSaveError("You’re offline. Reconnect to confirm your preferences."); return; }
+    setBusy(true);
+    const result = await lp.actions.savePreferences(preferences);
+    setBusy(false);
+    if (!result.ok) { setSaveError(messageFor(result.code)); return; }
     go(editingFrom ?? "lamp");
   }
   function editPreferences(from: "lamp" | "map") {
-    if (searchTimer.current !== null) {
-      clearTimeout(searchTimer.current);
-      searchTimer.current = null;
-    }
+    if (searchTimer.current !== null) { clearTimeout(searchTimer.current); searchTimer.current = null; }
     setLampPulse(false);
     setEditingFrom(from);
+    setSaveError(null);
     go("reception");
   }
   function pull() {
     if (lampPulse) return;
-    if (!lit) dispatch({ type: "LIGHT", actorId: student.id, now: Date.now() });
+    setLit(true);
     setLampPulse(true);
-    searchTimer.current = later(() => {
-      searchTimer.current = null;
-      go("map");
-    }, 1250);
+    searchTimer.current = later(() => { searchTimer.current = null; go("map"); }, 1250);
   }
-  function navigate(place: Place) {
-    dispatch({ type: "NAVIGATE_SEAT", place });
+
+  async function claim(table: ServerTable, allowSwap: boolean) {
+    if (!canAct) { flash(messageFor("offline")); return; }
+    setBusy(true);
+    const result = await lp.actions.claimSeat(table.id, allowSwap);
+    setBusy(false);
+    if (!result.ok) { flash(messageFor(result.code)); return; }
+    if (result.swapped_record_id) flash("Your previous session was saved to your study log.");
+    setFloorState(table.floor);
+    setScene("navigation");
   }
-  function arrive() {
-    dispatch({ type: "ARRIVE" });
+
+  async function arrive() {
+    if (!membership || !canAct) { flash(messageFor("offline")); return; }
+    setBusy(true);
+    const result = await lp.actions.confirmArrival(membership.id);
+    setBusy(false);
+    if (!result.ok) { flash(messageFor(result.code)); if (result.code === "reservation_expired") setScene("map"); return; }
+    const others = (membership.members ?? []).filter((m) => !m.is_me).length;
+    if (others > 0) { setScene("matched"); later(() => setScene((s) => (s === "matched" ? "study" : s)), 2700); }
+    else setScene("study");
   }
+
+  async function endOrLeave(from: "study" | "map" | "navigation") {
+    if (!membership) return;
+    const target = membership;
+    selfEnding.current = true;
+    if (target.status === "arrived") setEnding(true);
+    const outcome = await lp.actions.endStudy(target);
+    if (outcome.status === "error") {
+      selfEnding.current = false;
+      setEnding(false);
+      flash(messageFor(outcome.code));
+      return;
+    }
+    later(() => {
+      setEnding(false);
+      selfEnding.current = false;
+      if (target.status === "arrived") { setLit(false); setScene("completed"); }
+      else { flash(outcome.status === "pending" ? "You’re offline. We’ll release your held seat when you reconnect." : "Your held seat was released."); setScene(from === "map" ? "map" : "map"); }
+    }, target.status === "arrived" ? 800 : 0);
+  }
+
+  const library = lp.library;
+  const tables = library?.tables ?? [];
+  const memory = mapMemory[floor] ?? { view: { zoom: 1, x: 50, y: 50 }, selectedId: null };
+  const updateMemory = (patch: Partial<typeof memory>) => setMapMemory((old) => ({ ...old, [floor]: { ...memory, ...patch } }));
+  const lampColor = academicLampColor(preferences.schoolGroupId, preferences.major);
+  const signedIn = !!lp.userId;
 
   return (
     <main className={`app scene-${scene} ${transition ? "scene-transition" : ""}`}>
       <header className="site-header">
-        <div className="wordmark" role="img" aria-label="Lamplight">
-          <Lamp />
-          <span>Lamplight</span>
-        </div>
+        <div className="wordmark" role="img" aria-label="Lamplight"><Lamp /><span>Lamplight</span></div>
         <div className="header-actions">
-          {scene === "lamp" && <button className="text-button lamp-front-desk" onClick={()=>editPreferences("lamp")}>Front desk</button>}
-          {["map", "waiting", "navigation", "matched", "study"].includes(scene) && (
-            <DemoControls world={world} student={student} dispatch={dispatch} />
+          {scene === "lamp" && <button className="text-button lamp-front-desk" onClick={() => editPreferences("lamp")}>Front desk</button>}
+          {signedIn && profile && !["entrance", "signin", "nickname"].includes(scene) && (
+            <button className="text-button account-button" aria-label="Your library card" onClick={() => setPanel("account")}>
+              <PixelIcon name="book" /><span className="account-name">{profile.nickname}</span>
+            </button>
           )}
           <button ref={guideButton} className="guide-button" aria-label="Field guide" title="Field guide" onClick={() => setGuide(true)}>
-            <span className="status-pixel" />{" "}
-            <span className="header-status">A LITTLE COMPANY. A LITTLE LIGHT.</span>
-            <span className="guide-label">
-              <PixelIcon name="book" /> Field guide
-            </span>
+            <span className="status-pixel" />{" "}<span className="header-status">A LITTLE COMPANY. A LITTLE LIGHT.</span>
+            <span className="guide-label"><PixelIcon name="book" /> Field guide</span>
           </button>
         </div>
       </header>
 
-      <div
-        key={`${student.id}:${scene}`}
-        className={`scene-content ${entering && scene === "entrance" ? "entering" : ""}`}
-      >
+      {signedIn && (!lp.online || (!lp.fresh && lp.me)) && !["entrance", "signin", "nickname"].includes(scene) && (
+        <p className="lp-connection" role="status">
+          {lp.online ? "Reconnecting… showing saved information." : "Offline — showing the last saved map and session. It may be out of date."}
+          {lp.lastSyncedAt && <> Last updated {new Date(lp.lastSyncedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</>}
+        </p>
+      )}
+      {toast && <p className="lp-toast" role="alert" onClick={() => setToast(null)}>{toast}</p>}
+
+      <div key={scene} className={`scene-content ${entering && scene === "entrance" ? "entering" : ""}`}>
         {scene === "entrance" && (
           <section className="entrance" onClick={enter} aria-label="Library entrance">
-            <div className="entrance-title">
-              <h1>Lamplight</h1>
-              <p>Find your people. Follow the light.</p>
-            </div>
-            <div className="entrance-world">
-              <PixelScene scene="entrance" value={doors} />
-            </div>
+            <div className="entrance-title"><h1>Lamplight</h1><p>Find your people. Follow the light.</p></div>
+            <div className="entrance-world"><PixelScene scene="entrance" value={doors} /></div>
             <div className="entrance-action">
-              <button
-                className="enter-button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  enter();
-                }}
-                disabled={entering}
-              >
-                <span className="small-spark">✦</span>{" "}
-                {entering ? "A warmer world awaits…" : "Tap to enter the library"}{" "}
-                <PixelIcon name="arrow" />
+              <button className="enter-button" onClick={(e) => { e.stopPropagation(); enter(); }} disabled={entering || !lp.authReady}>
+                <span className="small-spark">✦</span>{" "}{entering ? "A warmer world awaits…" : membership ? "Return to your table" : "Tap to enter the library"}{" "}<PixelIcon name="arrow" />
               </button>
               <p>All good things begin with a little light.</p>
             </div>
-            <div className="entrance-side-note">
-              A QUIETER KIND
-              <br />
-              OF CONNECTION
-            </div>
-            <div className="entrance-side-note right">
-              COME AS YOU ARE.
-              <br />
-              STAY FOR A CHAPTER.
-            </div>
+            <div className="entrance-side-note">A QUIETER KIND<br />OF CONNECTION</div>
+            <div className="entrance-side-note right">COME AS YOU ARE.<br />STAY FOR A CHAPTER.</div>
           </section>
         )}
+
+        {scene === "signin" && <SignInScreen lp={lp} />}
+        {scene === "nickname" && <NicknameScreen lp={lp} />}
 
         {scene === "reception" && (
           <section className="reception" aria-label="Front desk study preferences">
             <div className="reception-world">
               <div className="reception-art">
-              <PixelScene scene="reception" value={lampBrightness(preferences.studyModeLevel)} lightColor={academicLampColor(preferences.schoolGroupId,preferences.major)} />
-              <Lamp className="reception-live-lamp" quietness={preferences.studyModeLevel}
-                color={academicLampColor(preferences.schoolGroupId,preferences.major)} />
+                <PixelScene scene="reception" value={lampBrightness(preferences.studyModeLevel)} lightColor={lampColor} />
+                <Lamp className="reception-live-lamp" quietness={preferences.studyModeLevel} color={lampColor} />
               </div>
               <span className="reception-caption">THE STUDENT LIBRARIAN</span>
             </div>
             <div className="parchment reception-dialogue" aria-live="polite">
-                <PreferenceForm
-                  preferences={preferences}
-                  setPreferences={setPreferences}
-                  onContinue={finishPreferences}
-                />
+              <PreferenceForm preferences={preferences} setPreferences={setPreferencesState} onContinue={() => void finishPreferences()}
+                busy={busy} error={saveError} onHistory={() => setPanel("history")} hasHistory={!!lp.me?.latest_preference} />
             </div>
           </section>
         )}
 
         {scene === "lamp" && (
-          <section
-            className={`lamp-screen ${lit ? "is-lit" : ""} ${lampPulse ? "search-pulse" : ""}`}
-          >
+          <section className={`lamp-screen ${lit ? "is-lit" : ""} ${lampPulse ? "search-pulse" : ""}`}>
             <div className="lamp-art-stage"><div className="desk-world">
-              <PixelScene scene="lamp-desk" value={lit ? lampBrightness(preferences.studyModeLevel) : 0}
-                lightColor={academicLampColor(preferences.schoolGroupId, preferences.major)} />
+              <PixelScene scene="lamp-desk" value={lit ? lampBrightness(preferences.studyModeLevel) : 0} lightColor={lampColor} />
               <Coffee className="desk-coffee" />
-              <div className="main-lamp" style={{ "--school-color": academicLampColor(preferences.schoolGroupId, preferences.major) } as CSSProperties}>
-                <Lamp on={lit} quietness={preferences.studyModeLevel} color={academicLampColor(preferences.schoolGroupId, preferences.major)} />
+              <div className="main-lamp" style={{ "--school-color": lampColor } as CSSProperties}>
+                <Lamp on={lit} quietness={preferences.studyModeLevel} color={lampColor} />
                 <PullChain onPull={pull} disabled={lampPulse} />
               </div>
-              {lampPulse && (
-                <>
-                  <div className="pixel-glow-particles" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} style={{ "--particle": i } as CSSProperties} />)}</div>
-                </>
-              )}
+              {lampPulse && <div className="pixel-glow-particles" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} style={{ "--particle": i } as CSSProperties} />)}</div>}
             </div></div>
             <div className="lamp-instruction" aria-live="polite">
-              <div className="lit-caption">
-                {lit ? <><PixelIcon name="spark" /> Your lamp is glowing!</> : <span className="chain-arrow">↓</span>}
-              </div>
+              <div className="lit-caption">{lit ? <><PixelIcon name="spark" /> Your lamp is glowing!</> : <span className="chain-arrow">↓</span>}</div>
               <h2>{lampPulse ? "Let your light find its people…" : "Pull the chain to find your study partners."}</h2>
               <p>{lit ? "Your light is a quiet hello to someone like you." : "One pull lights your lamp and opens the library map."}</p>
             </div>
@@ -309,113 +344,63 @@ function App() {
         )}
 
         {scene === "map" && (
-          <Discovery
-            world={world}
-            preferences={preferences}
-            floor={floor}
-            setFloor={setFloor}
-            onNavigate={navigate}
-            onRequest={(groupId) => dispatch(student.sessionId === groupId ? { type: "GO", actorId: student.id, scene: "navigation" } : { type: "JOIN_GROUP", groupId })}
-            onLeave={() => dispatch({ type: "EXIT", now: Date.now() })}
-            onReturn={() => dispatch({type:"RETURN_TO_STUDY"})}
-            onSwap={(placeId, floor) => dispatch({type:"SWAP_TABLE",placeId,floor,now:Date.now()})}
-            memory={mapMemoryValue}
-            onMemoryChange={updateMapMemory}
-            onEdit={() => editPreferences("map")}
-          />
+          <Discovery tables={tables} loaded={!!library} preferences={preferences} floor={floor}
+            setFloor={(f) => { setFloorState(f); }} membership={membership} canAct={canAct} busy={busy}
+            now={now} offset={lp.offset} memory={memory} onMemoryChange={updateMemory}
+            onClaim={(t, swap) => void claim(t, swap)}
+            onReturn={() => { if (membership) { setFloorState(membership.table?.floor ?? floor); setScene(membership.status === "arrived" ? "study" : "navigation"); } }}
+            onLeave={() => void endOrLeave("map")}
+            onEdit={() => editPreferences("map")} />
         )}
 
-        {scene === "navigation" && destination && (
-          <Navigation
-            destination={destination}
-            preferences={navigationPreferences}
-            floor={navigationFloor}
-            places={floorPlaces(world, navigationPreferences.library, navigationFloor)}
-            onClose={() => dispatch({ type: "CANCEL_NAVIGATION" })}
-            onArrive={arrive}
-          />
+        {scene === "navigation" && membership && (
+          <Navigation membership={membership} tables={tables} remainingMs={reservationLeft ?? 0} canAct={canAct} busy={busy}
+            onBack={() => { setFloorState(membership.table?.floor ?? floor); setScene("map"); }}
+            onArrive={() => void arrive()} onCancel={() => void endOrLeave("navigation")} />
         )}
-        {scene === "waiting" && <WaitingRoom world={world} student={student} dispatch={dispatch} />}
-        {scene === "matched" && <MatchedScreen world={world} student={student} />}
-        {scene === "study" && <StudyRoom world={world} student={student} dispatch={dispatch} />}
-        {scene === "completed" && <CompletedScreen student={student} dispatch={dispatch} onEdit={() => editPreferences("lamp")} />}
+        {scene === "navigation" && !membership && <EmptyState onBack={() => setScene("map")} />}
+        {scene === "matched" && membership && <MatchedScreen membership={membership} />}
+        {scene === "study" && membership?.status === "arrived" && (
+          <StudyRoom membership={membership} offset={lp.offset} now={now} online={lp.online} ending={ending}
+            onBrowse={() => { setFloorState(membership.table?.floor ?? floor); setScene("map"); }}
+            onEnd={() => void endOrLeave("study")} />
+        )}
+        {scene === "study" && membership?.status !== "arrived" && <EmptyState onBack={() => setScene("map")} />}
+        {scene === "completed" && (
+          <CompletedScreen record={lp.pendingEnd ? null : lp.lastRecord} pending={lp.pendingEnd}
+            onBack={() => { setLit(false); setScene("lamp"); }} onEdit={() => editPreferences("lamp")} onLog={() => setPanel("log")} />
+        )}
       </div>
 
-      {!["reception", "lamp", "map", "navigation", "study", "completed"].includes(scene) && <footer className="site-footer">
+      {(scene === "entrance" || scene === "signin" || scene === "nickname" || scene === "matched") && <footer className="site-footer">
         <span>NOT ALONE. JUST QUIETLY TOGETHER.</span>
-        <div className="chapter">
-          <span className="chapter-line" />
-          {CHAPTERS[scene]}
-          <span className="chapter-line" />
-        </div>
-        <span className="footer-note">
-          {scene === "entrance"
-            ? "AN INTERACTIVE LIBRARY EXPERIENCE"
-            : "A LITTLE WORLD. ILLUSTRATIVE DATA."}
-        </span>
+        <div className="chapter"><span className="chapter-line" />{CHAPTERS[scene]}<span className="chapter-line" /></div>
+        <span className="footer-note">{scene === "entrance" ? "AN INTERACTIVE LIBRARY EXPERIENCE" : "CHECK-INS, NOT SEAT SENSORS."}</span>
       </footer>}
+
+      {panel === "account" && <AccountPanel lp={lp} onClose={() => setPanel(null)} onHistory={() => setPanel("history")} onLog={() => setPanel("log")} />}
+      {panel === "history" && <PreferenceHistory lp={lp} onClose={() => setPanel(null)}
+        onAdopted={(v) => { setPreferencesState(versionToPreferences(v, LIBRARY_NAME)); setPanel(null); flash("Those preferences are your newest choice. Your current table keeps the ones you joined with."); }} />}
+      {panel === "log" && <StudyLog online={lp.online} onClose={() => setPanel(null)} />}
+      <UpdatePrompt holdUpdate={busy || ending} />
 
       {guide && (
         <div className="modal-backdrop" onClick={() => setGuide(false)}>
-          <section
-            className="parchment field-guide"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="guide-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="panel-close"
-              aria-label="Close field guide"
-              onClick={() => setGuide(false)}
-              autoFocus
-            >
-              <PixelIcon name="close" />
-            </button>
+          <section className="parchment field-guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" onClick={(e) => e.stopPropagation()}>
+            <button className="panel-close" aria-label="Close field guide" onClick={() => setGuide(false)} autoFocus><PixelIcon name="close" /></button>
             <div className="eyebrow">A NOTE BETWEEN THE PAGES</div>
             <h2 id="guide-title">Welcome to your field guide.</h2>
-            <p>
-              Lamplight is a little world for finding compatible study company. Follow the light, at
-              your own pace.
-            </p>
-            <div className="guide-row">
-              <Lamp />
-              <div>
-                <strong>A lit lamp marks an existing study group.</strong>
-                <p>
-                  Join any open table with a physical seat. A larger lamp combines the members’ major
-                  shades; matching shades appear as one color. Hover or focus for each member’s details.
-                </p>
-              </div>
-            </div>
-            <div className="guide-row">
-              <StudyTable />
-              <div>
-                <strong>An empty table has no lamp or student.</strong>
-                <p>
-                  Choose it for a study space of your own. Empty tables and occupied lamp tables are
-                  separate places.
-                </p>
-              </div>
-            </div>
-            <div className="guide-row">
-              <PixelIcon name="spark" />
-              <div>
-                <strong>Quiet comes first.</strong>
-                <p>
-                  Dimmer lamps mean quieter study; brighter lamps mean more discussion.
-                  Gold highlights your major and empty tables. Occupancy and courses appear at 400% zoom.
-                </p>
-              </div>
-            </div>
-            <p className="prototype-note">
-              This is an interactive prototype. Students, seats, building layouts, invitations, and
-              walking routes are simulated. No live availability or indoor positioning is used. Your
-              choices stay in this visit only.
-            </p>
-            <Button onClick={() => setGuide(false)}>
-              Back to the library <PixelIcon name="arrow" />
-            </Button>
+            <p>Lamplight helps you find compatible study company at Fisher Fine Arts Library. Follow the light, at your own pace.</p>
+            <div className="guide-row"><Lamp /><div><strong>A lit lamp marks a study group.</strong>
+              <p>Join any table with a free physical seat — no approval needed. Tap a table to see each person’s lamp, nickname and preferences for this session before you join.</p></div></div>
+            <div className="guide-row"><StudyTable /><div><strong>An empty table has no lamp.</strong>
+              <p>Start a group there. Others may join the remaining seats, even if you prefer to study alone — and sharing a table never means you’ve agreed to chat.</p></div></div>
+            <div className="guide-row"><PixelIcon name="spark" /><div><strong>Three minutes to sit down.</strong>
+              <p>Joining holds a seat for 3 minutes. Tap “I’ve arrived” at the table to start your timer, or the seat is released.</p></div></div>
+            <div className="guide-row"><PixelIcon name="leaf" /><div><strong>Quiet comes first.</strong>
+              <p>Dimmer lamps mean quieter study; brighter lamps mean more discussion. Match labels are only suggestions.</p></div></div>
+            <p className="prototype-note">{AVAILABILITY_NOTICE} Lamplight does not detect seats or people. Floor artwork is illustrative. Signing in with email is not Penn identity verification.</p>
+            <Button onClick={() => setGuide(false)}>Back to the library <PixelIcon name="arrow" /></Button>
           </section>
         </div>
       )}
@@ -423,10 +408,14 @@ function App() {
   );
 }
 
-function PreferenceForm({ preferences: p, setPreferences, onContinue }: {
-  preferences: Preferences;
-  setPreferences: React.Dispatch<React.SetStateAction<Preferences>>;
-  onContinue: () => void;
+function EmptyState({ onBack }: { onBack: () => void }) {
+  return <section className="auth-scene"><div className="parchment auth-card"><h2>No active seat right now.</h2>
+    <p>Pick a table on the map to begin.</p><button className="wood-button" onClick={onBack}>Back to map <PixelIcon name="arrow" /></button></div></section>;
+}
+
+function PreferenceForm({ preferences: p, setPreferences, onContinue, busy, error, onHistory, hasHistory }: {
+  preferences: Preferences; setPreferences: React.Dispatch<React.SetStateAction<Preferences>>; onContinue: () => void;
+  busy: boolean; error: string | null; onHistory: () => void; hasHistory: boolean;
 }) {
   const [step, setStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -438,56 +427,58 @@ function PreferenceForm({ preferences: p, setPreferences, onContinue }: {
     <div className="form-intro preference-intro">
       <div><span className="preference-progress">Step {step + 1} of 3</span><h2 ref={heading} tabIndex={-1}>{["Your discussion level", "Your school & major", "Your study company"][step]}</h2></div>
       <p>{["Lamp brightness follows your discussion level.", "Your lamp updates as you choose.", "Your discussion level still comes first."][step]}</p>
+      {hasHistory && step === 0 && <button type="button" className="text-button lp-history-link" onClick={onHistory}>Past preferences <PixelIcon name="book" /></button>}
     </div>
     <div className={`preference-page preference-page-${step}`} key={step}>
       {step === 0 && <><div className="study-mode-field">
         <label className="field-label" htmlFor="study-mode">How much discussion?</label>
         <PixelSlider id="study-mode" label="Discussion preference" value={p.studyModeLevel} labels={MODES} descriptions={MODE_DESCRIPTIONS}
-          onChange={level=>update({studyModeLevel:level,mode:level-1})} onCommit={()=>setStep(1)} />
+          onChange={(level) => update({ studyModeLevel: level, mode: level - 1 })} onCommit={() => setStep(1)} />
       </div><section className="discussion-guide" aria-label="Choosing your discussion level">
         <h3>Find your study rhythm</h3>
         <p>Choose levels 1–2 for silent focus and brief whispers, or 4–5 for shared ideas and discussion. Quiet Study allows occasional conversation.</p>
       </section></>}
       {step === 1 && <>
-      <div className="subject-heading"><span className="field-label" id="school-label">Choose your school</span></div>
-      <div className="subjects school-options" role="group" aria-labelledby="school-label">{SCHOOLS.map(school =>
-        <button type="button" key={school.id} className={`subject ${p.schoolGroupId === school.id ? "selected" : ""}`}
-          aria-pressed={p.schoolGroupId === school.id} title={school.schools.join(", ")} onClick={() => update({schoolGroupId:school.id})}>
-          <span className="school-swatch" style={{background:school.color}} /><span>{school.name}</span>
-          {p.schoolGroupId === school.id && <PixelIcon name="check" />}
-        </button>)}</div>
-      <div className="academic-details">
-        <label htmlFor="major">Major <span>Optional</span></label>
-        <MajorAutocomplete value={p.major} schoolId={p.schoolGroupId}
-          onChange={major=>update({major})} onSelect={major=>{update({major:major.name,schoolGroupId:major.schoolGroupId}); setStep(2);}} />
-        {suggestion && suggested !== p.schoolGroupId && <p className="field-hint"><button type="button" className="text-button major-suggestion" onClick={() => update({ schoolGroupId: suggestion.id })}>Use {suggestion.name}</button></p>}
-        <div className="course-field"><label htmlFor="current-course">Course <span>Optional</span></label>
-        <input id="current-course" value={p.currentCourse} maxLength={30} placeholder="e.g. MATH 2400" onChange={(e) => update({ currentCourse: e.target.value })} />
+        <div className="subject-heading"><span className="field-label" id="school-label">Choose your school</span></div>
+        <div className="subjects school-options" role="group" aria-labelledby="school-label">{SCHOOLS.map((school) =>
+          <button type="button" key={school.id} className={`subject ${p.schoolGroupId === school.id ? "selected" : ""}`}
+            aria-pressed={p.schoolGroupId === school.id} title={school.schools.join(", ")} onClick={() => update({ schoolGroupId: school.id })}>
+            <span className="school-swatch" style={{ background: school.color }} /><span>{school.name}</span>
+            {p.schoolGroupId === school.id && <PixelIcon name="check" />}
+          </button>)}</div>
+        <div className="academic-details">
+          <label htmlFor="major">Major <span>Optional</span></label>
+          <MajorAutocomplete value={p.major} schoolId={p.schoolGroupId}
+            onChange={(major) => update({ major })} onSelect={(major) => { update({ major: major.name, schoolGroupId: major.schoolGroupId }); setStep(2); }} />
+          {suggestion && suggested !== p.schoolGroupId && <p className="field-hint"><button type="button" className="text-button major-suggestion" onClick={() => update({ schoolGroupId: suggestion.id })}>Use {suggestion.name}</button></p>}
+          <div className="course-field"><label htmlFor="current-course">Course <span>Optional</span></label>
+            <input id="current-course" value={p.currentCourse} maxLength={30} placeholder="e.g. MATH 2400" onChange={(e) => update({ currentCourse: e.target.value })} />
+          </div>
         </div>
-      </div>
       </>}
       {step === 2 && <><div className="group-size-field">
         <label className="field-label" htmlFor="group-size">Who would you like to study with?</label>
         <PixelSlider id="group-size" label="Study partner preference" value={p.maxGroupSize <= 2 ? p.maxGroupSize : 3}
           labels={["Just me", "One study partner", "Multiple study partners"]}
-          descriptions={["A table and a chapter of your own.", "A little focused company, with one study partner.", "A shared table with room for more study company."]}
+          descriptions={["You’d rather study on your own. Others may still use free seats at your table.", "A little focused company, with one study partner.", "A shared table with room for more study company."]}
           onChange={(value) => { const maxGroupSize = value === 3 ? 4 : value; update({ maxGroupSize, group: maxGroupSize > 1 }); }} />
       </div>
-      <div className="social-preference" role="group" aria-labelledby="social-label">
-        <div className="toggle-row">
-          <span className="field-label" id="social-label">Open to connecting later?</span>
-          <button type="button" role="switch" aria-label="Open to connecting later" aria-checked={p.social}
-            className={`pixel-toggle social-toggle ${p.social ? "on" : ""}`} onClick={() => update({social:!p.social})}>
-            <span className="toggle-knob" /><span>{p.social ? "Yes" : "No"}</span>
-          </button>
-        </div>
-        <p className="field-hint">This is about connecting later, not permission to interrupt your study time.</p>
-      </div></>}
+        <div className="social-preference" role="group" aria-labelledby="social-label">
+          <div className="toggle-row">
+            <span className="field-label" id="social-label">Open to connecting later?</span>
+            <button type="button" role="switch" aria-label="Open to connecting later" aria-checked={p.social}
+              className={`pixel-toggle social-toggle ${p.social ? "on" : ""}`} onClick={() => update({ social: !p.social })}>
+              <span className="toggle-knob" /><span>{p.social ? "Yes" : "No"}</span>
+            </button>
+          </div>
+          <p className="field-hint">This is about connecting later, not permission to interrupt your study time.</p>
+        </div></>}
     </div>
+    {error && <p className="auth-error" role="alert">{error}</p>}
     <nav className="form-bottom preference-navigation" aria-label="Preference pages">
-      <button type="button" className="preference-arrow" aria-label="Previous preference page" disabled={step === 0} onClick={() => setStep(step - 1)}><PixelIcon name="arrow" className="arrow-back" /></button>
-      <span>{step === 2 ? "Continue to your lamp" : "Choose, or use the arrows"}</span>
-      <button type="button" className="preference-arrow" aria-label={step === 2 ? "Finish preferences" : "Next preference page"} onClick={() => step === 2 ? onContinue() : setStep(step + 1)}><PixelIcon name="arrow" /></button>
+      <button type="button" className="preference-arrow" aria-label="Previous preference page" disabled={step === 0 || busy} onClick={() => setStep(step - 1)}><PixelIcon name="arrow" className="arrow-back" /></button>
+      <span>{busy ? "Saving your preferences…" : step === 2 ? "Confirm & continue to your lamp" : "Choose, or use the arrows"}</span>
+      <button type="button" className="preference-arrow" disabled={busy} aria-label={step === 2 ? "Confirm preferences" : "Next preference page"} onClick={() => (step === 2 ? onContinue() : setStep(step + 1))}><PixelIcon name="arrow" /></button>
     </nav>
   </div>;
 }
@@ -506,10 +497,7 @@ function PullChain({ onPull, disabled }: { onPull: () => void; disabled: boolean
     if (start.current === null) return;
     const distance = Math.max(0, Math.min(65, e.clientY - start.current));
     setDrag(distance);
-    if (distance > 32 && !pulled.current) {
-      pulled.current = true;
-      onPull();
-    }
+    if (distance > 32 && !pulled.current) { pulled.current = true; onPull(); }
   }
   function up() {
     if (start.current === null) return;
@@ -518,212 +506,216 @@ function PullChain({ onPull, disabled }: { onPull: () => void; disabled: boolean
     setDrag(0);
   }
   return (
-    <button
-      className={`pull-chain ${drag ? "pulling" : ""}`}
-      aria-label="Pull the lamp chain"
-      disabled={disabled}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={() => {
-        start.current = null;
-        setDrag(0);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onPull();
-        }
-      }}
-    >
+    <button className={`pull-chain ${drag ? "pulling" : ""}`} aria-label="Pull the lamp chain" disabled={disabled}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setDrag(0); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPull(); } }}>
       <span className="chain-wire" style={{ height: `${65 + drag}px` }} />
       <span className="chain-end" style={{ top: `${64 + drag}px` }} />
-      <span className="chain-hint" style={{ top: `${90 + drag}px` }}>
-        ↓
-      </span>
+      <span className="chain-hint" style={{ top: `${90 + drag}px` }}>↓</span>
     </button>
   );
 }
 
-function TableLamps({ place }: {place: Place}) {
+function TableLamps({ place }: { place: Place }) {
   const appearance = tableLampAppearance(place);
   return <span className="table-lamps" aria-hidden="true">
     {appearance && <Lamp color={appearance.colors[0]} colors={appearance.colors} quietness={appearance.level} />}
   </span>;
 }
 
+/** Map marker: overview only (lamp, occupancy). Personal details live in the table dialog. */
 function TableMarker({ place, compatible = false, selected = false, zoom = 1, onSelect }: {
   place: Place; compatible?: boolean; selected?: boolean; zoom?: number; onSelect?: (place: Place) => void;
 }) {
   const tooltipId = useId();
-  const [preview, setPreview] = useState<{left:number;top:number} | null>(null);
+  const [preview, setPreview] = useState<{ left: number; top: number } | null>(null);
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function keepPreview() { if (previewTimer.current) clearTimeout(previewTimer.current); }
   function closePreview() { keepPreview(); previewTimer.current = setTimeout(() => setPreview(null), 180); }
   useEffect(() => () => { if (previewTimer.current) clearTimeout(previewTimer.current); }, []);
-  useEffect(() => {setPreview(null);}, [zoom, place.id]);
-  const occupied = place.kind !== "seat";
-  const school = SCHOOLS.find((s) => s.id === place.schoolGroupId) ?? SCHOOLS[0];
-  const lampColor = academicLampColor(school.id, place.major);
-  const unavailable = !place.joinable && !place.isOwn;
-  const full = occupied && place.availableSeats === 0;
+  useEffect(() => { setPreview(null); }, [zoom, place.id]);
+  const occupied = (place.members ?? 0) > 0;
+  const school = SCHOOLS.find((s) => s.id === place.schoolGroupId);
+  const lampColor = academicLampColor(place.schoolGroupId, place.major);
+  const full = occupied && place.availableSeats === 0 && !place.isOwn;
   function showPreview(element: HTMLButtonElement) {
     keepPreview();
     const rect = element.getBoundingClientRect();
-    setPreview({left: Math.max(8, Math.min(window.innerWidth - 288, rect.left + rect.width / 2 - 140)),
-      top: Math.max(8, Math.min(window.innerHeight - 340, rect.bottom + 12))});
+    setPreview({ left: Math.max(8, Math.min(window.innerWidth - 248, rect.left + rect.width / 2 - 120)), top: Math.max(8, Math.min(window.innerHeight - 140, rect.bottom + 12)) });
   }
-  return <><button className={`map-place v2-table ${place.kind} ${compatible && !unavailable ? "major-match" : ""} ${!occupied && !unavailable ? "empty-highlight" : ""} ${unavailable ? "table-unavailable" : ""} ${selected ? "selected" : ""}`}
-    data-table-id={place.id} data-group-id={place.groupId} data-school={school.id} data-full={full}
-    aria-disabled={unavailable} aria-describedby={preview ? tooltipId : undefined}
-    onPointerEnter={event => {if(event.pointerType !== "touch") showPreview(event.currentTarget);}} onPointerLeave={closePreview}
-    onFocus={event => showPreview(event.currentTarget)} onBlur={() => setPreview(null)}
-    onKeyDown={event => {if(event.key === "Escape") setPreview(null);}}
-    onClick={() => {if (!unavailable) {setPreview(null);onSelect?.(place);}}}
-    style={{ left: `${place.x}%`, top: `${place.y}%`, "--school-color": lampColor, "--map-lamp-size":`${Math.min(56, 30 + zoom * 2)}px` } as CSSProperties}
-    aria-label={`${occupied ? `${school.name} study group, ${place.major || "Major unspecified"}` : "Empty table"}, ${place.area}, ${place.members ?? 0} of ${place.capacity ?? 4} people${unavailable ? ", Not available" : ""}${full ? ", FULL" : ""}${compatible && !unavailable ? ", same major" : ""}`}>
+  return <><button className={`map-place v2-table ${occupied ? "partner" : "seat"} ${compatible && !full ? "major-match" : ""} ${!occupied ? "empty-highlight" : ""} ${full ? "table-unavailable" : ""} ${place.isOwn ? "own-table" : ""} ${selected ? "selected" : ""}`}
+    data-table-id={place.id} data-full={full}
+    aria-describedby={preview ? tooltipId : undefined}
+    onPointerEnter={(event) => { if (event.pointerType !== "touch") showPreview(event.currentTarget); }} onPointerLeave={closePreview}
+    onFocus={(event) => showPreview(event.currentTarget)} onBlur={() => setPreview(null)}
+    onKeyDown={(event) => { if (event.key === "Escape") setPreview(null); }}
+    onClick={() => { setPreview(null); onSelect?.(place); }}
+    style={{ left: `${place.x}%`, top: `${place.y}%`, "--school-color": lampColor ?? school?.color, "--map-lamp-size": `${Math.min(56, 30 + zoom * 2)}px` } as CSSProperties}
+    aria-label={`${occupied ? "Study group" : "Empty table"}, ${place.area}, ${place.members ?? 0} of ${place.capacity ?? 4} seats taken${full ? ", full" : ""}${place.isOwn ? ", your table" : ""}${compatible && !full ? ", same major" : ""}`}>
     <TableLamps place={place} />
-    {zoom >= 4 && <><span className="table-occupancy">{place.members ?? 0}/{place.capacity ?? 4}{unavailable ? full ? " · FULL" : " · Not available" : ""}</span>
-      {occupied && place.currentCourse && <span className="course-bubble">{place.currentCourse}</span>}
-      {occupied && <span className="table-study-mode" title={MODES[place.studyModeLevel - 1]}>Q{place.studyModeLevel}</span>}</>}
-    {selected && <span className="selection-arrow">▼</span>}
-  </button>{preview && createPortal(<div className="lamp-table-preview" role="tooltip" id={tooltipId} onPointerEnter={keepPreview} onPointerLeave={closePreview} style={{...preview,maxHeight:`calc(100dvh - ${preview.top + 8}px)`}}>
-    <div className="preview-heading"><strong>{place.area}</strong><span>{unavailable ? "Not available" : occupied ? "Open table" : "Empty table"}</span></div>
-    <p>{place.members ?? 0}/{place.capacity ?? 4} people{place.social ? " · Open to connecting" : ""}</p>
-    {unavailable && <p>{place.fullReason || "You already have a table."}</p>}
-    <div className="preview-people">{place.occupants?.map(person => <div key={person.id} className="preview-person">
-      <Lamp color={academicLampColor(person.schoolGroupId, person.major)} quietness={person.studyModeLevel} />
-      <span><strong>{person.major || SCHOOLS.find(s => s.id === person.schoolGroupId)?.name || "Major unspecified"}</strong>
-        <small>{SCHOOLS.find(s => s.id === person.schoolGroupId)?.name}</small>
-        <small>Q{person.studyModeLevel} · {MODES[person.studyModeLevel - 1]}</small>
-        <small>{person.currentCourse || "No course listed"} · Social: {person.social ? "Yes" : "No"}</small></span>
-    </div>)}</div>
-    {!occupied && <p>A fresh place for your lamp.</p>}
-    <small className="preview-key">Shade = major · Dimmer = quieter · Split shade = different majors</small>
+    {zoom >= 4 && <span className="table-occupancy">{place.members ?? 0}/{place.capacity ?? 4}{full ? " · FULL" : ""}</span>}
+    {(selected || place.isOwn) && <span className="selection-arrow">▼</span>}
+  </button>{preview && createPortal(<div className="lamp-table-preview" role="tooltip" id={tooltipId} onPointerEnter={keepPreview} onPointerLeave={closePreview} style={{ ...preview, maxHeight: `calc(100dvh - ${preview.top + 8}px)` }}>
+    <div className="preview-heading"><strong>{place.area}</strong><span>{place.isOwn ? "Your table" : full ? "Full" : occupied ? "Open table" : "Empty table"}</span></div>
+    <p>{place.members ?? 0}/{place.capacity ?? 4} seats taken · {place.availableSeats ?? 0} free</p>
+    <small className="preview-key">Tap for details · Shade = major · Dimmer = quieter</small>
   </div>, document.body)}</>;
 }
 
-function SchoolLabel({ id }: { id?: string }) {
-  const school = SCHOOLS.find((s) => s.id === id) ?? SCHOOLS[0];
-  return <span className="school-label"><span className="school-swatch" style={{ background: school.color }} />{school.name}</span>;
-}
-function floorLabel(floor: number) { return FLOORS.find((f) => f.id === floor)?.label ?? `${floor}F`; }
-
 type MapMemory = { view: MapView; selectedId: string | null };
-function Discovery({ world, preferences, floor, setFloor, onNavigate, onRequest, onEdit, memory, onMemoryChange, onLeave, onReturn, onSwap }: {
-  world: World; preferences: Preferences; floor: number; setFloor: (floor: number) => void;
-  onNavigate: (place: Place) => void; onRequest: (id: string) => void; onEdit: () => void;
-  memory: MapMemory; onMemoryChange: (patch: Partial<MapMemory>) => void; onLeave: () => void;
-  onReturn:()=>void;onSwap:(placeId:string,floor:number)=>void;
+
+function Discovery({ tables, loaded, preferences, floor, setFloor, membership, canAct, busy, now, offset, memory, onMemoryChange, onClaim, onReturn, onLeave, onEdit }: {
+  tables: ServerTable[]; loaded: boolean; preferences: Preferences; floor: number; setFloor: (floor: number) => void;
+  membership: Membership | null; canAct: boolean; busy: boolean; now: number; offset: number;
+  memory: MapMemory; onMemoryChange: (patch: Partial<MapMemory>) => void;
+  onClaim: (table: ServerTable, swap: boolean) => void; onReturn: () => void; onLeave: () => void; onEdit: () => void;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
-  const [swapTarget,setSwapTarget]=useState<{id:string;floor:number;area:string}|null>(null);
+  const [swapTarget, setSwapTarget] = useState<ServerTable | null>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const places = floorPlaces(world, preferences.library, floor);
-  const selected = places.find((p) => p.id === memory.selectedId);
-  const student = world.students[world.activeId];
-  const browsing=!!student.sessionId && student.startedAt!==null;
-  const currentGroup=student.sessionId ? world.groups[student.sessionId] : undefined;
-  const group = selected?.groupId ? world.groups[selected.groupId] : undefined;
-  const eligibility = group ? joinEligibility(world, group, student.id,browsing) : null;
+  const floorTables = useMemo(() => tables.filter((t) => t.floor === floor), [tables, floor]);
+  const places = useMemo(() => floorTables.map((t) => tableToPlace(t, { canAct, ownTableId: membership?.table_id ?? null })), [floorTables, canAct, membership?.table_id]);
+  const selected = floorTables.find((t) => t.id === memory.selectedId);
   useEffect(() => {
     if (!detailsOpen) return;
     const before = document.activeElement as HTMLElement;
     const dialog = panel.current;
     dialog?.querySelector<HTMLButtonElement>("button")?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDetailsOpen(false);
-      if (event.key === "Tab") {
-        const buttons = Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
-        const first = buttons[0], last = buttons[buttons.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-      }
-    };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") setDetailsOpen(false); };
     document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("keydown", key); before?.focus({preventScroll:true}); };
+    return () => { document.removeEventListener("keydown", key); before?.focus({ preventScroll: true }); };
   }, [detailsOpen]);
-  function browse() { setDetailsOpen(false); }
+  const reserved = membership?.status === "reserved";
+  const left = reserved ? reservationRemainingMs(membership!.reserve_expires_at, now, offset) : 0;
   return <section className="discovery">
-    {browsing && <div className="current-study-banner">
+    {membership?.status === "arrived" && <div className="current-study-banner">
       <button type="button" className="text-button return-current-study" onClick={onReturn}>← Return to current study session</button>
-      <StudyClock student={student} now={world.now} together={(currentGroup?.memberIds.length ?? 0)>1} />
+      <StudyClock arrivedAt={membership.arrived_at} offset={offset} now={now} together={(membership.members?.length ?? 0) > 1} />
     </div>}
-    {student.sessionId && !browsing && <div className="current-study-banner"><Button onClick={() => onRequest(student.sessionId!)}>Return to your table</Button><button className="text-button" onClick={() => setLeaveOpen(true)}>Leave group</button></div>}
-    {student.toast && student.toast.until>world.now && <p className="map-session-notice" role="alert">{student.toast.text}</p>}
-    <div className="discovery-top"><div><h1>{preferences.library}</h1></div>
+    {reserved && <div className="current-study-banner">
+      <Button onClick={onReturn}>Return to your table · {formatCountdown(left)}</Button>
+      <button className="text-button" disabled={!canAct || busy} onClick={() => setLeaveOpen(true)}>Release my seat</button>
+    </div>}
+    <div className="discovery-top"><div><h1>{LIBRARY_NAME}</h1></div>
       <button className="text-button edit-preferences" aria-label="Your preferences" title="Your preferences" onClick={onEdit}><PixelIcon name="book" /> Your preferences ↗</button></div>
+    <p className="lp-availability">{AVAILABILITY_NOTICE}</p>
     <div className="discovery-layout"><div className="map-column">
       <div className="floor-tabs v2-floor-tabs" aria-label="Library floors">{FLOORS.map((f) => {
-        const counts = floorSummary(f.id === floor ? places : floorPlaces(world, preferences.library, f.id));
-        return <button key={f.id} className={floor === f.id ? "active" : ""}
-          aria-pressed={floor === f.id} onClick={() => { setDetailsOpen(false); setFloor(f.id); }}>
+        const free = floorFreeSeats(tables, f.id);
+        return <button key={f.id} className={floor === f.id ? "active" : ""} aria-pressed={floor === f.id} onClick={() => { setDetailsOpen(false); setFloor(f.id); }}>
           <span className="floor-name"><PixelIcon name="stairs" />{f.label}</span>
-          <span className="floor-spots" aria-label={`${counts.emptySeats} available spots`} title={`${counts.emptySeats} available spots`}>
-            <strong>{counts.emptySeats}</strong><Lamp />
-          </span>
+          <span className="floor-spots" aria-label={`${free} free seats`} title={`${free} free seats`}><strong>{loaded ? free : "–"}</strong><Lamp /></span>
         </button>;
       })}</div>
       <div className="your-map-lamp">
         <Lamp quietness={preferences.studyModeLevel} color={academicLampColor(preferences.schoolGroupId, preferences.major)} />
-        <div><strong>Your lamp</strong><span>Shade: {preferences.major || SCHOOLS.find(s => s.id === preferences.schoolGroupId)?.name || "Your school & major"}</span><span>Brightness: {MODES[preferences.studyModeLevel - 1]} · {preferences.studyModeLevel}/5</span></div>
+        <div><strong>Your lamp</strong><span>Shade: {preferences.major || SCHOOLS.find((s) => s.id === preferences.schoolGroupId)?.name || "Your school & major"}</span><span>Brightness: {MODES[preferences.studyModeLevel - 1]} · {preferences.studyModeLevel}/5</span></div>
         <p>Shade shows major. Brighter means more discussion.</p>
       </div>
       <FisherMap floor={floor} view={memory.view} onViewChange={(view) => onMemoryChange({ view })}>
         {places.map((place) => <TableMarker key={place.id} place={place} zoom={memory.view.zoom} compatible={tableMatchesMajor(place, preferences)}
           selected={place.id === memory.selectedId} onSelect={(p) => { onMemoryChange({ selectedId: p.id }); setDetailsOpen(true); }} />)}
       </FisherMap>
+      {!loaded && <p className="lp-muted-dark" role="status">Opening the map…</p>}
     </div>
-    {selected && detailsOpen && <div className="modal-backdrop" onClick={browse}>
-      <aside className="discovery-aside" onClick={event => event.stopPropagation()}>
-      <div ref={panel} className="parchment partner-panel v2-details" role="dialog" aria-modal="true" aria-label="Table details">
-        <button className="text-button back-to-map" onClick={browse}>← BACK TO MAP</button>
-        <div className="eyebrow">{selected.kind === "seat" ? "A CORNER TO CALL YOUR OWN" : "ONE TABLE. A SHARED CHAPTER."}</div>
-        {selected.kind === "seat" ? <StudyTable className="panel-seat" /> : <div className="panel-member-lamps" style={{"--lamp-columns":Math.min(3, selected.members ?? 1)} as CSSProperties}><TableLamps place={selected} /></div>}
-        <h2>{selected.kind === "seat" ? "This seat is available!" : "Study Group"}</h2>
-        <p className="panel-area">{selected.area} · {floorLabel(floor)}</p>
-        {selected.kind !== "seat" && <><SchoolLabel id={selected.schoolGroupId} />
-          <div className={`compatibility-label ${isCompatible(selected, preferences) ? "match" : "different"}`}>{matchReason(preferences.studyModeLevel, selected.studyModeLevel)}</div>
-          <p className="match-explanation">Your discussion levels differ by {Math.abs(preferences.studyModeLevel - selected.studyModeLevel)}. {selected.major && normalizeMajor(preferences.major) === normalizeMajor(selected.major) ? "You share a major." : "Compare majors and courses below."}</p></>}
-        <dl className="partner-details">
-          <div><dt>Study Mode</dt><dd>{selected.kind === "seat" ? MODES[preferences.studyModeLevel - 1] : MODES[selected.studyModeLevel - 1]} · Level {selected.kind === "seat" ? preferences.studyModeLevel : selected.studyModeLevel}/5</dd></div>
-          {selected.kind !== "seat" && <><div><dt>Specific major</dt><dd>{selected.major || "Not specified"}</dd></div><div><dt>Current course</dt><dd>{selected.currentCourse || "Not specified"}</dd></div></>}
-          <div><dt>People at table</dt><dd>{selected.members ?? 0}/{selected.capacity ?? 4}</dd></div>
-          <div><dt>Physical seats free</dt><dd>{selected.availableSeats ?? selected.capacity ?? 4}</dd></div>
-        </dl>
-        {browsing ? selected.isOwn ? <Button onClick={onReturn}>Return to current study session</Button>
-          : <><p className="join-reason">{selected.joinable ? "Available for a new study session. Your current seat stays held until you confirm." : selected.fullReason || "Not available."}</p>
-            <Button disabled={!selected.joinable} onClick={()=>setSwapTarget({id:selected.id,floor,area:selected.area})}>Swap to another table <PixelIcon name="arrow" /></Button></>
-          : selected.kind === "seat" ? <Button disabled={!!student.sessionId} onClick={() => onNavigate(selected)}>Navigate to Seat <PixelIcon name="arrow" /></Button>
-          : <><p className="join-reason">{selected.fullReason || eligibility?.reason || "This table is open and has a free seat. You can join."}</p><Button disabled={!eligibility?.allowed || !selected.groupId}
-              onClick={() => selected.groupId && onRequest(selected.groupId)}>{selected.isOwn ? "Already joined" : eligibility?.allowed ? "Join Study Group" : "Cannot join this table"}</Button></>}
-        <button className="text-button browse-tables" onClick={browse}>BROWSE OTHER TABLES</button>
-      </div></aside></div>}</div>
-    {leaveOpen && <div className="modal-backdrop"><div className="parchment exit-confirmation" role="dialog" aria-modal="true" aria-label="Leave study group"><h2>Leave your study group?</h2><p>Browsing alone keeps your seat. Leaving ends your membership.</p><button className="wood-button" autoFocus onClick={() => setLeaveOpen(false)}>Keep my place</button><button className="text-button" onClick={() => { setLeaveOpen(false); onLeave(); }}>Leave group</button></div></div>}
-    {swapTarget && <SessionConfirmation title="Swap to another table?"
-      description={`End your current session, free your old seat, and start a new session at ${swapTarget.area} · ${floorLabel(swapTarget.floor)}. Your timer will restart. We’ll check the new seat again before moving you.`}
-      keepText="Keep current session" confirmText="End current session and start new session"
-      onKeep={()=>setSwapTarget(null)} onEnd={()=>{onSwap(swapTarget.id,swapTarget.floor);setSwapTarget(null);}} />}
+      {selected && detailsOpen && <div className="modal-backdrop" onClick={() => setDetailsOpen(false)}>
+        <aside className="discovery-aside" onClick={(event) => event.stopPropagation()}>
+          <div ref={panel} className="parchment partner-panel v2-details lp-details" role="dialog" aria-modal="true" aria-label="Table details">
+            <TableDetails table={selected} preferences={preferences} membership={membership} canAct={canAct} busy={busy}
+              onClose={() => setDetailsOpen(false)} onReturn={onReturn}
+              onClaim={(t) => { setDetailsOpen(false); onClaim(t, false); }}
+              onSwap={(t) => { setDetailsOpen(false); setSwapTarget(t); }} />
+          </div></aside></div>}
+    </div>
+    {leaveOpen && <SessionConfirmation title="Release your held seat?" description="Your seat goes back to the library so someone else can use it."
+      keepText="Keep my seat" confirmText="Release seat" onKeep={() => setLeaveOpen(false)} onEnd={() => { setLeaveOpen(false); onLeave(); }} />}
+    {swapTarget && <SessionConfirmation title="Move to another table?"
+      description={membership?.status === "arrived"
+        ? `This ends your current session (saved to your study log), frees your seat, and holds a seat at ${swapTarget.area} · ${floorLabel(swapTarget.floor)} for 3 minutes. Your new timer starts when you arrive. If that table fills first, nothing changes.`
+        : `Your held seat moves to ${swapTarget.area} · ${floorLabel(swapTarget.floor)} with a fresh 3-minute hold. If that table fills first, nothing changes.`}
+      keepText="Stay where I am" confirmText={membership?.status === "arrived" ? "End session and move" : "Move my seat"}
+      onKeep={() => setSwapTarget(null)} onEnd={() => { const t = swapTarget; setSwapTarget(null); onClaim(t, true); }} />}
   </section>;
 }
 
-function Navigation({ destination, preferences, floor, places, onClose, onArrive }: {
-  destination: Place; preferences: Preferences; floor: number; places: Place[]; onClose: () => void; onArrive: () => void;
+function TableDetails({ table, preferences, membership, canAct, busy, onClose, onReturn, onClaim, onSwap }: {
+  table: ServerTable; preferences: Preferences; membership: Membership | null; canAct: boolean; busy: boolean;
+  onClose: () => void; onReturn: () => void; onClaim: (t: ServerTable) => void; onSwap: (t: ServerTable) => void;
+}) {
+  const { occupied, capacity, free } = tableOccupancy(table);
+  const own = membership?.table_id === table.id;
+  const onTheWay = table.members.filter((m) => m.status === "reserved").length;
+  const others = table.members.filter((m) => !m.is_me);
+  const crowded = crowdingWarning(table.members, own ? occupied : occupied + 1);
+  const solo = hasSoloMember(table.members);
+  const avgLevel = others.length ? Math.round(others.reduce((s, m) => s + m.study_mode_level, 0) / others.length) : null;
+  const full = free === 0 && !own;
+  return <>
+    <button className="text-button back-to-map" onClick={onClose}>← BACK TO MAP</button>
+    <div className="eyebrow">{occupied ? "ONE TABLE. A SHARED CHAPTER." : "A CORNER TO CALL YOUR OWN"}</div>
+    <h2>{own ? "Your table" : occupied ? "Study Group" : "This table is empty"}</h2>
+    <p className="panel-area">{table.area} · {floorLabel(table.floor)}</p>
+    <dl className="partner-details lp-seats">
+      <div><dt>Seats taken</dt><dd>{occupied} of {capacity}{onTheWay ? ` (${onTheWay} on the way)` : ""}</dd></div>
+      <div><dt>Seats free</dt><dd>{free}</dd></div>
+    </dl>
+    {!occupied && <StudyTable className="panel-seat" />}
+    {occupied > 0 && <ul className="lp-members" aria-label="People at this table">
+      {table.members.map((m) => <li key={m.member_id} className="lp-member">
+        <Lamp quietness={m.study_mode_level} color={academicLampColor(m.school_group_id, m.major)} />
+        <div>
+          <strong>{m.nickname}{m.is_me ? " (you)" : ""}</strong>
+          <span className={`lp-status ${m.status}`}>{m.status === "arrived" ? "Arrived" : "On the way"}</span>
+          <small>{SCHOOLS.find((s) => s.id === m.school_group_id)?.name ?? "School not shared"}{m.major ? ` · ${m.major}` : ""}</small>
+          <small>{m.course || "No course listed"}</small>
+          <small>Q{m.study_mode_level} · {MODES[m.study_mode_level - 1]}</small>
+          <small>{PARTNER_LABELS[m.partner_preference]} · Connect later: {m.open_to_connect ? "Yes" : "No"}</small>
+        </div>
+      </li>)}
+    </ul>}
+    {avgLevel !== null && !own && <div className={`compatibility-label ${Math.abs(avgLevel - preferences.studyModeLevel) <= 1 ? "match" : "different"}`}>{matchReason(preferences.studyModeLevel, avgLevel)}</div>}
+    {avgLevel !== null && !own && <p className="match-explanation">Match labels are a suggestion only; anyone may join a table with a free seat.</p>}
+    {crowded && <p className="lp-notice">{CROWDING_NOTICE}</p>}
+    {solo && !own && <p className="lp-notice">{SOLO_NOTICE}</p>}
+    <p className="lp-fineprint">{AVAILABILITY_NOTICE}</p>
+    {own ? <Button onClick={onReturn}>{membership?.status === "arrived" ? "Return to your study session" : "Return to your table"} <PixelIcon name="arrow" /></Button>
+      : <>
+        {!full && <p className="lp-fineprint lp-disclosure">{DISCLOSURE_NOTICE}</p>}
+        {!canAct && <p className="lp-notice">{messageFor("offline")}</p>}
+        {membership ? <Button disabled={full || !canAct || busy} onClick={() => onSwap(table)}>{full ? "No seats free" : "Move to this table"} <PixelIcon name="arrow" /></Button>
+          : <Button disabled={full || !canAct || busy} onClick={() => onClaim(table)}>{full ? "No seats free" : occupied ? "Join this table" : "Start a table here"} <PixelIcon name="arrow" /></Button>}
+      </>}
+    <button className="text-button browse-tables" onClick={onClose}>BROWSE OTHER TABLES</button>
+  </>;
+}
+
+function Navigation({ membership, tables, remainingMs, canAct, busy, onBack, onArrive, onCancel }: {
+  membership: Membership; tables: ServerTable[]; remainingMs: number; canAct: boolean; busy: boolean;
+  onBack: () => void; onArrive: () => void; onCancel: () => void;
 }) {
   const [view, setView] = useState<MapView>({ zoom: 1, x: 50, y: 50 });
-  const academic = destination.kind === "seat" ? preferences : destination;
-  const lampColor = academicLampColor(academic.schoolGroupId, academic.major);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const table = membership.table;
+  const floor = table?.floor ?? 1;
+  const places = tables.filter((t) => t.floor === floor).map((t) => tableToPlace(t, { canAct, ownTableId: membership.table_id }));
+  const lampColor = academicLampColor(membership.snapshot.school_group_id, membership.snapshot.major);
   return <section className="navigation">
-    <div className="scene-heading"><h1>Your table, in view.</h1><p>{destination.area} · {floorLabel(floor)}</p></div>
-    <button className="text-button nav-back" onClick={onClose}>← BACK TO MAP</button>
+    <div className="scene-heading"><h1>Your table, in view.</h1><p>{table?.area} · {floorLabel(floor)}</p></div>
+    <button className="text-button nav-back" onClick={onBack}>← BACK TO MAP</button>
     <div className="navigation-layout"><div>
-      <FisherMap floor={floor} view={view} onViewChange={setView}>{places.map((p) => <TableMarker key={p.id} place={p} zoom={view.zoom} selected={p.id === destination.id} />)}
-        <div className="destination-marker v2-destination" aria-label="Your selected table" style={{ left: `${destination.x}%`, top: `${destination.y}%`, borderColor: lampColor }} />
+      <FisherMap floor={floor} view={view} onViewChange={setView}>{places.map((p) => <TableMarker key={p.id} place={p} zoom={view.zoom} selected={p.id === membership.table_id} />)}
+        {table && <div className="destination-marker v2-destination" aria-label="Your selected table" style={{ left: `${table.x}%`, top: `${table.y}%`, borderColor: lampColor }} />}
       </FisherMap>
-    </div><div className="navigation-dialogue">
-      <Button onClick={onArrive}>I’ve arrived <PixelIcon name="check" /></Button>
+    </div><div className="navigation-dialogue lp-hold">
+      <p className="lp-countdown" role="timer" aria-live="off">Seat held for <strong>{formatCountdown(remainingMs)}</strong></p>
+      <p className="lp-fineprint">Tap “I’ve arrived” once you’re sitting at the table. Unconfirmed seats are released after 3 minutes.</p>
+      <Button disabled={!canAct || busy || remainingMs <= 0} onClick={onArrive}>{busy ? "Checking in…" : "I’ve arrived"} <PixelIcon name="check" /></Button>
+      {!canAct && <p className="lp-notice">{messageFor("offline")}</p>}
+      <button className="text-button" disabled={!canAct || busy} onClick={() => setCancelOpen(true)}>Release my seat</button>
     </div></div>
+    {cancelOpen && <SessionConfirmation title="Release your held seat?" description="Your seat goes back to the library so someone else can use it."
+      keepText="Keep my seat" confirmText="Release seat" onKeep={() => setCancelOpen(false)} onEnd={() => { setCancelOpen(false); onCancel(); }} />}
   </section>;
 }
 

@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import * as rules from "../src/lib/rules.ts";
+import * as data from "../src/data.ts";
+import * as session from "../src/session.ts";
+import { FISHER_TABLES, FISHER_LIBRARY, tableCapacity } from "../src/places.ts";
+import { TABLE_POSITIONS } from "../src/fisher.ts";
+
+const member = (over: Partial<rules.PublicMember> = {}): rules.PublicMember => ({
+  member_id: crypto.randomUUID(), nickname: "Ada", school_group_id: "engineering", major: "Computer Science",
+  course: "CIS 1200", lamp_color: "#5A9FF0", study_mode_level: 2, partner_preference: "multiple",
+  open_to_connect: true, status: "arrived", is_me: false, ...over,
+});
+const table = (members: rules.PublicMember[], capacity = 4): rules.ServerTable => ({
+  id: "fisher-1-0", floor: 1, position_index: 0, area: "Apse", x: 10, y: 20, capacity, group_id: members.length ? "g" : null, members,
+});
+
+test("production code has no simulated world, demo users or extra libraries", () => {
+  assert.equal("createWorld" in session, false);
+  assert.equal("worldReducer" in session, false);
+  assert.equal("getPlaces" in data, false);
+  assert.deepEqual(data.LIBRARIES, ["Fisher Fine Arts Library"]);
+  for (const file of ["src/App.tsx", "src/StudyScreens.tsx"]) {
+    const src = readFileSync(file, "utf8");
+    assert.ok(!/DemoControls|EXPLORE_AS_VISITOR|createWorld|Van Pelt|Biotech/.test(src), file);
+  }
+});
+
+test("fixed Fisher tables follow artwork positions and keep 4- and 6-seat furniture", () => {
+  assert.equal(FISHER_LIBRARY.id, "fisher");
+  const total = Object.values(TABLE_POSITIONS).reduce((n, p) => n + p.length, 0);
+  assert.equal(FISHER_TABLES.length, total);
+  assert.equal(new Set(FISHER_TABLES.map((t) => t.id)).size, total);
+  for (const floor of [0, 1, 2, 3, 4]) {
+    const ts = FISHER_TABLES.filter((t) => t.floor === floor);
+    assert.deepEqual(ts.map(({ x, y, area }) => ({ x, y, area })), TABLE_POSITIONS[floor]);
+    assert.ok(ts.some((t) => t.capacity === 6) && ts.some((t) => t.capacity === 4));
+  }
+  assert.equal(tableCapacity(4), 6); assert.equal(tableCapacity(3), 4);
+  const seed = readFileSync("supabase/migrations/20261130000300_seed_fisher.sql", "utf8");
+  for (const t of FISHER_TABLES) assert.ok(seed.includes(`('${t.id}', 'fisher', ${t.floor}, ${t.positionIndex},`), `seed has ${t.id}`);
+  assert.ok(!/group_members|profiles/.test(seed.replace(/--.*$/gm, "")), "seed contains places only, never members");
+});
+
+test("partner preference keeps its three meanings and is never a hard cap", () => {
+  assert.equal(rules.partnerPreferenceFromSize(1), "solo");
+  assert.equal(rules.partnerPreferenceFromSize(2), "one");
+  assert.equal(rules.partnerPreferenceFromSize(4), "multiple");
+  assert.equal(rules.partnerLimit("solo"), 1);
+  assert.equal(rules.partnerLimit("one"), 2);
+  assert.equal(rules.partnerLimit("multiple"), Infinity, "internal default 4 is not a six-seat limit");
+  for (const p of ["solo", "one", "multiple"] as const) assert.equal(rules.partnerPreferenceFromSize(rules.sizeFromPartnerPreference(p)), p);
+});
+
+test("Just me does not make a table unjoinable; only physical seats do", () => {
+  const solo = table([member({ partner_preference: "solo" })]);
+  const place = rules.tableToPlace(solo, { canAct: true, ownTableId: null });
+  assert.equal(place.joinable, true);
+  assert.equal(place.availableSeats, 3);
+  assert.equal(rules.hasSoloMember(solo.members), true);
+  const full = rules.tableToPlace(table([member(), member(), member(), member()]), { canAct: true, ownTableId: null });
+  assert.equal(full.joinable, false); assert.equal(full.fullReason, "No seats available");
+  const six = rules.tableToPlace(table([1, 2, 3, 4, 5].map(() => member()), 6), { canAct: true, ownTableId: null });
+  assert.equal(six.joinable, true, "five people at a six-seat table still leaves a seat");
+});
+
+test("reserved (on the way) members hold a seat", () => {
+  const t = table([member({ status: "reserved" }), member()]);
+  assert.deepEqual(rules.tableOccupancy(t), { occupied: 2, capacity: 4, free: 2 });
+  assert.equal(rules.floorFreeSeats([t, { ...table([]), id: "x", capacity: 6 }], 1), 8);
+});
+
+test("crowding notice is per person and non-blocking", () => {
+  const members = [member({ partner_preference: "one" }), member({ partner_preference: "multiple" })];
+  assert.equal(rules.crowdingWarning(members, 3), true);
+  assert.equal(rules.crowdingWarning([member({ partner_preference: "one" })], 2), false);
+  assert.equal(rules.crowdingWarning([member({ partner_preference: "solo", is_me: true })], 2), false, "own preference is not a notice about others");
+  assert.equal(rules.CROWDING_NOTICE, "Some people at this table prefer fewer study partners.");
+  assert.match(rules.AVAILABILITY_NOTICE, /not live seat sensors/);
+  assert.match(rules.DISCLOSURE_NOTICE, /email/);
+});
+
+test("every member keeps an individual lamp on the details list", () => {
+  const place = rules.tableToPlace(table([member({ school_group_id: "law", major: "" }), member({ school_group_id: "business", major: "Finance" })]), { canAct: true, ownTableId: null });
+  assert.equal(place.occupants!.length, 2);
+  assert.notEqual(data.academicLampColor(place.occupants![0].schoolGroupId, place.occupants![0].major), data.academicLampColor(place.occupants![1].schoolGroupId, place.occupants![1].major));
+});
+
+test("offline or own table disables joining in the UI (server still decides)", () => {
+  const t = table([member()]);
+  assert.equal(rules.tableToPlace(t, { canAct: false, ownTableId: null }).joinable, false);
+  assert.equal(rules.tableToPlace(t, { canAct: true, ownTableId: t.id }).joinable, false);
+});
+
+test("preferences round-trip to the stored payload with the existing color and brightness rules", () => {
+  const prefs = { ...session.defaultPreferences(), schoolGroupId: "engineering", major: " Comp Sci ", currentCourse: "CIS 1200", studyModeLevel: 4, maxGroupSize: 2, social: false };
+  const payload = rules.preferencesToPayload(prefs);
+  assert.equal(payload.p_major, "Comp Sci");
+  assert.equal(payload.p_lamp_color, data.academicLampColor("engineering", "Computer Science"));
+  assert.equal(payload.p_partner_preference, "one");
+  assert.equal(payload.p_open_to_connect, false);
+  assert.match(payload.p_lamp_color, /^(#[0-9A-Fa-f]{6}|hsl\(\d{1,3} \d{1,3}% \d{1,3}%\))$/, "matches the DB check constraint");
+  assert.equal(rules.preferencesToPayload({ ...prefs, schoolGroupId: "", major: "" }).p_lamp_color, rules.DEFAULT_LAMP_COLOR);
+  const back = rules.versionToPreferences({ id: "v", created_at: "", adopted_from: null, study_mode_level: 4, school_group_id: "engineering", major: "Comp Sci", course: "CIS 1200", lamp_color: payload.p_lamp_color, partner_preference: "one", open_to_connect: false }, data.LIBRARIES[0]);
+  assert.equal(back.maxGroupSize, 2); assert.equal(back.mode, 3); assert.equal(back.social, false);
+  // Every school/major color the client can produce passes the DB format check.
+  for (const s of data.SCHOOLS) for (const m of ["", "Computer Science", "Unknown program"])
+    assert.match(rules.lampColorFor(s.id, m), /^(#[0-9A-Fa-f]{6}|hsl\(\d{1,3} \d{1,3}% \d{1,3}%\))$/);
+});
+
+test("timers derive from persisted server timestamps with a clock offset", () => {
+  const arrived = "2026-11-30T10:00:00.000Z";
+  const offset = rules.clockOffset("2026-11-30T11:00:00.000Z", Date.parse("2026-11-30T10:59:59.000Z"), Date.parse("2026-11-30T10:59:59.000Z"));
+  assert.equal(offset, 1000);
+  assert.equal(rules.elapsedStudyMs(arrived, Date.parse("2026-11-30T11:30:00.000Z"), 0), 90 * 60_000);
+  assert.equal(rules.completedHours(arrived, Date.parse("2026-11-30T12:59:59.000Z"), 0), 2);
+  assert.equal(rules.elapsedStudyMs(null, Date.now(), 0), 0);
+  assert.equal(rules.reservationRemainingMs("2026-11-30T10:03:00.000Z", Date.parse("2026-11-30T10:01:30.000Z"), 0), 90_000);
+  assert.equal(rules.reservationRemainingMs("2026-11-30T10:03:00.000Z", Date.parse("2026-11-30T10:04:00.000Z"), 0), 0);
+  assert.equal(rules.formatCountdown(179_001), "3:00");
+  assert.equal(rules.formatCountdown(61_000), "1:01");
+  assert.equal(rules.formatDuration(3725), "1h 2m");
+  assert.equal(session.formatStudyDuration(3661000), "01:01:01");
+  assert.equal(session.formatStudyDuration(-1), "00:00:00");
+});
+
+test("in-app reminders announce only the latest hour, never a backlog", () => {
+  assert.equal(rules.inAppReminderHour(0, 0), null);
+  assert.equal(rules.inAppReminderHour(1, 0), 1);
+  assert.equal(rules.inAppReminderHour(3, 0), 3, "reopening after 3h announces once, not 1,2,3");
+  assert.equal(rules.inAppReminderHour(3, 3), null);
+});
+
+test("a pending offline end applies only to its own session", () => {
+  const pending: rules.PendingEnd = { membershipId: "old", requestId: "r", endedAt: "", createdAt: "", arrivedAt: null, area: "", floor: 1, schoolGroupId: "", major: "" };
+  assert.equal(rules.pendingEndAppliesTo(pending, { id: "old" }), true);
+  assert.equal(rules.pendingEndAppliesTo(pending, { id: "new" }), false);
+  assert.equal(rules.pendingEndSettled({ ok: true, code: "already_ended" }), true);
+  assert.equal(rules.pendingEndSettled({ ok: false, code: "not_found" }), true);
+  assert.equal(rules.pendingEndSettled({ ok: false, code: "network" }), false);
+});
+
+test("every server error code has a friendly message", () => {
+  for (const code of ["table_full", "already_has_seat", "reservation_expired", "preferences_required", "offline", "network"])
+    assert.notEqual(rules.messageFor(code), rules.messageFor("???"));
+});

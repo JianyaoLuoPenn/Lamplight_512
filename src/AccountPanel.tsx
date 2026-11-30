@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Lamp, PixelIcon } from "./PixelArt";
+import { FLOORS, MODES, SCHOOLS } from "./data";
+import { api } from "./lib/api";
+import type { Lamplight } from "./lib/useLamplight";
+import { enablePush, isStandalone, pushPermission, pushSupported } from "./lib/push";
+import { formatDuration, lampColorFor, messageFor, PARTNER_LABELS, type PreferenceVersion, type StudyRecord } from "./lib/rules";
+import { NicknameScreen } from "./AuthScreens";
+
+function useDialog(onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>("button, [href], input")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      before?.focus?.({ preventScroll: true });
+    };
+  }, []);
+  return ref;
+}
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const schoolName = (id: string) => SCHOOLS.find((s) => s.id === id)?.name ?? "School not set";
+const floorName = (floor: number) => FLOORS.find((f) => f.id === floor)?.label ?? `${floor}F`;
+
+export function PreferenceSummary({ v }: { v: Pick<PreferenceVersion, "study_mode_level" | "school_group_id" | "major" | "course" | "partner_preference" | "open_to_connect"> }) {
+  return (
+    <div className="pref-summary">
+      <Lamp quietness={v.study_mode_level} color={lampColorFor(v.school_group_id, v.major)} />
+      <span>
+        <strong>{v.major || schoolName(v.school_group_id)}</strong>
+        <small>{schoolName(v.school_group_id)}{v.course ? ` · ${v.course}` : ""}</small>
+        <small>Q{v.study_mode_level} · {MODES[v.study_mode_level - 1]}</small>
+        <small>{PARTNER_LABELS[v.partner_preference]} · Connect later: {v.open_to_connect ? "Yes" : "No"}</small>
+      </span>
+    </div>
+  );
+}
+
+/** Private preference history. Choosing an old version creates a new current version. */
+export function PreferenceHistory({ lp, onClose, onAdopted }: { lp: Lamplight; onClose: () => void; onAdopted: (v: PreferenceVersion) => void }) {
+  const ref = useDialog(onClose);
+  const [items, setItems] = useState<PreferenceVersion[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    api.preferenceHistory().then((r) => (r.data ? setItems(r.data) : setError(messageFor(r.code === "network" ? "network" : undefined))));
+  }, []);
+  const latest = lp.me?.latest_preference?.id;
+  async function adopt(v: PreferenceVersion) {
+    setBusy(v.id);
+    const result = await lp.actions.adoptPreference(v.id);
+    setBusy(null);
+    if (result.ok) onAdopted(result.preference);
+    else setError(messageFor(result.code));
+  }
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div ref={ref} className="parchment lp-sheet" role="dialog" aria-modal="true" aria-labelledby="history-title" onClick={(e) => e.stopPropagation()}>
+        <button className="panel-close" aria-label="Close preference history" onClick={onClose}><PixelIcon name="close" /></button>
+        <div className="eyebrow">ONLY YOU CAN SEE THIS</div>
+        <h2 id="history-title">Past preferences</h2>
+        <p className="lp-muted">Reusing an older entry saves it as your newest choice. Past entries are never changed, and your current table keeps the preferences you joined with.</p>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        {!items && !error && <p className="lp-muted">Opening the register…</p>}
+        {items?.length === 0 && <p className="lp-muted">No saved preferences yet.</p>}
+        <ol className="lp-list">
+          {items?.map((v) => (
+            <li key={v.id}>
+              <time dateTime={v.created_at}>{dateFormat.format(new Date(v.created_at))}{v.id === latest ? " · Current" : ""}{v.adopted_from ? " · Reused" : ""}</time>
+              <PreferenceSummary v={v} />
+              {v.id !== latest && (
+                <button className="text-button" disabled={!!busy || !lp.online} onClick={() => void adopt(v)}>
+                  {busy === v.id ? "Saving…" : "Use these again"} <PixelIcon name="arrow" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function StudyLog({ onClose, online }: { onClose: () => void; online: boolean }) {
+  const ref = useDialog(onClose);
+  const [items, setItems] = useState<StudyRecord[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.studyRecords().then((r) => (r.data ? setItems(r.data) : setError(messageFor(online ? "network" : "offline"))));
+  }, [online]);
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div ref={ref} className="parchment lp-sheet" role="dialog" aria-modal="true" aria-labelledby="log-title" onClick={(e) => e.stopPropagation()}>
+        <button className="panel-close" aria-label="Close study log" onClick={onClose}><PixelIcon name="close" /></button>
+        <div className="eyebrow">ONLY YOU CAN SEE THIS</div>
+        <h2 id="log-title">Your study log</h2>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        {!items && !error && <p className="lp-muted">Opening the register…</p>}
+        {items?.length === 0 && <p className="lp-muted">Finished sessions will appear here.</p>}
+        <ol className="lp-list">
+          {items?.map((r) => (
+            <li key={r.id} className="lp-record">
+              <time dateTime={r.started_at}>{dateFormat.format(new Date(r.started_at))}</time>
+              <strong>{formatDuration(r.duration_seconds)}</strong>
+              <small>{r.library_name} · {floorName(r.floor)} · {r.area}</small>
+              {r.end_reason === "swapped" && <small>Ended by changing tables</small>}
+              {r.end_requested_at && Math.abs(Date.parse(r.synced_at) - Date.parse(r.end_requested_at)) > 60_000 && (
+                <small>Ended {dateFormat.format(new Date(r.ended_at))} · synced {dateFormat.format(new Date(r.synced_at))}</small>
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function ReminderSettings({ lp }: { lp: Lamplight }) {
+  const enabled = !!lp.me?.profile?.reminders_enabled;
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const permission = pushPermission();
+  async function toggle() {
+    setBusy(true);
+    setStatus(null);
+    const result = await lp.actions.setReminders(!enabled);
+    setBusy(false);
+    if (!result.ok) setStatus(messageFor(result.code));
+  }
+  async function allowPush() {
+    setBusy(true);
+    const outcome = await enablePush();
+    setBusy(false);
+    setStatus({
+      enabled: "Lock-screen reminders are on for this device.",
+      denied: "Notifications are blocked. You can allow them in Settings → Notifications → Lamplight. In-app reminders still work.",
+      unsupported: "This browser can’t receive push reminders. In-app reminders still work while Lamplight is open.",
+      "not-installed": "On iPhone, add Lamplight to your Home Screen first (Share → Add to Home Screen), then open it from there.",
+      "no-key": "Push reminders aren’t configured for this deployment yet. In-app reminders still work.",
+      error: "We couldn’t register this device. Please try again.",
+    }[outcome]);
+  }
+  return (
+    <div className="lp-reminders">
+      <div className="toggle-row">
+        <span className="field-label" id="reminder-label">Hourly study reminders</span>
+        <button type="button" role="switch" aria-labelledby="reminder-label" aria-checked={enabled} disabled={busy || !lp.online}
+          className={`pixel-toggle social-toggle ${enabled ? "on" : ""}`} onClick={() => void toggle()}>
+          <span className="toggle-knob" /><span>{enabled ? "On" : "Off"}</span>
+        </button>
+      </div>
+      <p className="lp-muted">A gentle note after each full hour you’ve been checked in. It never ends your session or frees your seat.</p>
+      {enabled && pushSupported() && permission !== "granted" && (
+        <button className="text-button" disabled={busy} onClick={() => void allowPush()}>
+          {isStandalone() ? "Allow lock-screen notifications" : "Lock-screen notifications (Home Screen app only)"} <PixelIcon name="arrow" />
+        </button>
+      )}
+      {enabled && permission === "granted" && <p className="lp-muted">Notifications allowed on this device.</p>}
+      {enabled && <p className="lp-fineprint">Push delivery depends on your network, iOS settings and Focus modes, and may not arrive exactly on the hour.</p>}
+      {status && <p className="lp-muted" role="status">{status}</p>}
+    </div>
+  );
+}
+
+export function AccountPanel({ lp, onClose, onHistory, onLog }: { lp: Lamplight; onClose: () => void; onHistory: () => void; onLog: () => void }) {
+  const ref = useDialog(onClose);
+  const [renaming, setRenaming] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  if (renaming) {
+    return createPortal(
+      <div className="modal-backdrop auth-modal" onClick={() => setRenaming(false)}>
+        <div onClick={(e) => e.stopPropagation()}>
+          <NicknameScreen lp={lp} initial={lp.me?.profile?.nickname ?? ""} onDone={() => setRenaming(false)} />
+        </div>
+      </div>,
+      document.body,
+    );
+  }
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div ref={ref} className="parchment lp-sheet" role="dialog" aria-modal="true" aria-labelledby="account-title" onClick={(e) => e.stopPropagation()}>
+        <button className="panel-close" aria-label="Close your library card" onClick={onClose}><PixelIcon name="close" /></button>
+        <div className="eyebrow">YOUR LIBRARY CARD</div>
+        <h2 id="account-title">{lp.me?.profile?.nickname ?? "Reader"}</h2>
+        <p className="lp-muted">Signed in as {lp.email}. Only you see your email.</p>
+        <div className="lp-actions">
+          <button className="text-button" disabled={!lp.online} onClick={() => setRenaming(true)}>Change nickname <PixelIcon name="arrow" /></button>
+          <button className="text-button" onClick={onHistory}>Past preferences <PixelIcon name="book" /></button>
+          <button className="text-button" onClick={onLog}>Study log <PixelIcon name="book" /></button>
+        </div>
+        <ReminderSettings lp={lp} />
+        <button className="wood-button secondary" disabled={signingOut} onClick={async () => { setSigningOut(true); await lp.actions.signOut(); onClose(); }}>
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
+        <p className="lp-fineprint">Signing out clears Lamplight data saved on this device and stops reminders here. An active seat stays yours until you end it or it expires.</p>
+      </div>
+    </div>,
+    document.body,
+  );
+}

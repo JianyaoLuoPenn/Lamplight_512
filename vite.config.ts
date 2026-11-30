@@ -1,6 +1,7 @@
 import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -26,6 +27,38 @@ react(),
       figmaReactRefreshBoundaryFallback(),
       figmaMakeKitPlugin({ storiesGlob: '/src/**/*.stories.{ts,tsx,js,jsx}' }),
       figmaLinkedPackageSourcemaps(),
+      // One service worker (src/sw.ts) handles both offline caching and Web Push.
+      VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
+        registerType: 'prompt',
+        injectRegister: false,
+        devOptions: { enabled: false },
+        manifest: {
+          id: '/',
+          name: 'Lamplight',
+          short_name: 'Lamplight',
+          description: 'Find compatible study company at Fisher Fine Arts Library.',
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          orientation: 'portrait',
+          theme_color: '#17221d',
+          background_color: '#17221d',
+          icons: [
+            { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+        },
+        injectManifest: {
+          globPatterns: ['**/*.{js,css,html,ttf,woff2,png,svg,webmanifest}'],
+          // Large floor artwork is cached at runtime on first view instead of at install.
+          globIgnores: ['fisher/**'],
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        },
+      }),
     ],
     resolve: {
       alias: {
