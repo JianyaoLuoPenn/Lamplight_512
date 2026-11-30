@@ -116,7 +116,9 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
   - 18:54 UTC 已确认云端 cron 两个每分钟任务运行成功。
   - 阶段 4：已对云端执行 20261130000500_cron_secret_check（版本号已对齐）；已在云端 Vault 创建 lamplight_functions_url 与 lamplight_cron_secret（后者在数据库内随机生成，未经过任何人）。
   - 云端仍**未配置**（阶段 4 更新：SMTP 不再需要）：Edge Function 部署与 secrets、Vault 两个值（未配置前提醒派发为空操作，占位过期仍正常）、SMTP、邮件模板、Auth URL。云端无任何测试数据（未在云端跑测试）。
-- Vercel：**未部署**。GitHub：已推送 feature/multiplayer-pwa。
+- Vercel：项目 `lamplight`（jianyaoluopenns-projects，Hobby），生产网址 https://lamplight-plum.vercel.app ；Production Branch = feature/multiplayer-pwa；3 个 VITE_ 变量已由用户设置。`lamplight.vercel.app` 属于别人（402），不要使用。
+- Supabase Auth（经公开 /auth/v1/settings 核验）：Email 启用、Confirm email 关闭、允许注册。
+- GitHub：已推送 feature/multiplayer-pwa。
 
 ## 10. 需要用户完成的配置（只列名称与位置）
 
