@@ -35,6 +35,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 
 - 登录：用户名 + 密码。用户名映射到 `<username>@users.lamplight.invalid`（src/lib/rules.ts `usernameToAuthEmail`），用户不可见、不收信；用户名私密、不可改；昵称公开可改。忘记密码由管理员用 SQL 重置（README §4，已本地验证）。已登录可改密码（AccountPanel → Change password）。
 - 改动文件：src/lib/rules.ts、src/lib/useLamplight.ts（signUp/signIn/changePassword，返回 username 不再返回 email）、src/AuthScreens.tsx、src/AccountPanel.tsx、src/App.tsx（文案）、src/multiplayer.css、supabase/config.toml（minimum_password_length=8）、tests/db/helpers.ts（测试账号改为真实用户名密码注册）、tests/db/lamplight.db.test.ts（OTP 测试替换为账号测试）、tests/rules.test.ts、tests/e2e/e2e.mjs、README.md、docs/REQUIREMENTS.md。
+- 2026-11-30 用户决定：暂不做 Sign in with Apple（需 Apple Developer Program 99 美元/年、OAuth 密钥每 6 个月需更新、iOS 主屏 PWA 中 OAuth 跳转有不回到 App 的风险）。以后若要做，先记入 REQUIREMENTS 并做真机跳转验证。
 - 推送调用方校验：新迁移 20261130000500_cron_secret_check.sql，Edge Function 用 `check_cron_secret` 对比 Vault 中的 lamplight_cron_secret（生产无需 CRON_SECRET 环境变量；本地仍可用 CRON_SECRET）。
 - 生产 VAPID 密钥已生成在 `supabase/.env.production`（gitignored，权限 600；VAPID_SUBJECT 暂为 PENDING_SITE_URL，待 Vercel 网址确定后改为站点 URL，避免把个人邮箱发给推送服务）。公钥已给用户用于 Vercel。
 
