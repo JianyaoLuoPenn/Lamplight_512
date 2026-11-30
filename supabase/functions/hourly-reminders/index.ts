@@ -1,7 +1,9 @@
 // Sends "You've studied X hours" Web Push reminders.
 // Invoked every minute by pg_cron (private.dispatch_reminders) only when a reminder is due.
 // Secrets (Edge Function secrets, never in the client bundle):
-//   CRON_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+// Caller check: header x-lamplight-cron-secret must equal the Vault secret
+// lamplight_cron_secret (checked in the DB), or CRON_SECRET if that env is set (local dev).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by the Edge runtime.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -39,12 +41,15 @@ export function reminderPayload(claim: Pick<Claim, "membership_id" | "hour">) {
 }
 
 Deno.serve(async (req) => {
+  if (req.method !== "POST") return new Response("forbidden", { status: 403 });
   const provided = req.headers.get("x-lamplight-cron-secret") ?? "";
-  if (req.method !== "POST" || !timingSafeEqual(provided, env("CRON_SECRET"))) {
-    return new Response("forbidden", { status: 403 });
-  }
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? env("SUPABASE_SECRET_KEY");
   const db = createClient(env("SUPABASE_URL"), serviceKey, { auth: { persistSession: false } });
+  const localSecret = Deno.env.get("CRON_SECRET");
+  const allowed = localSecret
+    ? timingSafeEqual(provided, localSecret)
+    : (await db.rpc("check_cron_secret", { p_secret: provided })).data === true;
+  if (!allowed) return new Response("forbidden", { status: 403 });
   webpush.setVapidDetails(env("VAPID_SUBJECT"), env("VAPID_PUBLIC_KEY"), env("VAPID_PRIVATE_KEY"));
 
   const { data, error } = await db.rpc("claim_due_reminders", { p_limit: 200 });

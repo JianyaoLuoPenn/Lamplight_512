@@ -134,16 +134,19 @@ Setup:
 
 ```bash
 npx web-push generate-vapid-keys              # keep the PRIVATE key secret
-supabase secrets set CRON_SECRET=<long random string> \
-  VAPID_PUBLIC_KEY=<public> VAPID_PRIVATE_KEY=<private> VAPID_SUBJECT=mailto:<you@domain>
-supabase functions deploy hourly-reminders --no-verify-jwt
+# put VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT (https://<your-site> or mailto:) in a
+# gitignored file, e.g. supabase/.env.production, then:
+supabase secrets set --env-file supabase/.env.production --project-ref <project-ref>
+supabase functions deploy hourly-reminders --no-verify-jwt --project-ref <project-ref>
 ```
 
-Then in the SQL editor (values stay in Supabase Vault, not in git):
+Then in the SQL editor (values stay in Supabase Vault, not in git). The cron secret is generated
+inside the database and never needs to be copied; the function verifies callers with
+`public.check_cron_secret` (migration `20261130000500`):
 
 ```sql
 select vault.create_secret('https://<project-ref>.supabase.co/functions/v1', 'lamplight_functions_url');
-select vault.create_secret('<same value as CRON_SECRET>', 'lamplight_cron_secret');
+select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'lamplight_cron_secret');
 ```
 
 And set `VITE_VAPID_PUBLIC_KEY=<public>` in Vercel. Check jobs under Database → Cron (`lamplight-*`).
