@@ -1,6 +1,6 @@
 # Lamplight HANDOFF
 
-- 更新时间：2026-11-30（阶段 4：登录改为用户名+密码（用户确认），不再需要 SMTP；云端 Vault + cron 密钥检查已就绪；Vercel/Auth 设置/函数部署待用户操作）
+- 更新时间：2026-11-30（阶段 5：Vercel 生产已部署并核验；云端推送函数已部署、密钥已设置、cron→函数链路云端跑通；剩余真机验收）
 - 项目路径：/Users/aaronluo/Project/Lamplight_512
 - 分支：feature/multiplayer-pwa（从 main@da197fe 创建）
 - 当前提交：07fbce5（已推送到 origin/feature/multiplayer-pwa，用户 2026-11-30 授权）；本 HANDOFF 更新在其后的提交中。main 未改动、未合并。
@@ -37,11 +37,11 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 改动文件：src/lib/rules.ts、src/lib/useLamplight.ts（signUp/signIn/changePassword，返回 username 不再返回 email）、src/AuthScreens.tsx、src/AccountPanel.tsx、src/App.tsx（文案）、src/multiplayer.css、supabase/config.toml（minimum_password_length=8）、tests/db/helpers.ts（测试账号改为真实用户名密码注册）、tests/db/lamplight.db.test.ts（OTP 测试替换为账号测试）、tests/rules.test.ts、tests/e2e/e2e.mjs、README.md、docs/REQUIREMENTS.md。
 - 2026-11-30 用户决定：暂不做 Sign in with Apple（需 Apple Developer Program 99 美元/年、OAuth 密钥每 6 个月需更新、iOS 主屏 PWA 中 OAuth 跳转有不回到 App 的风险）。以后若要做，先记入 REQUIREMENTS 并做真机跳转验证。
 - 推送调用方校验：新迁移 20261130000500_cron_secret_check.sql，Edge Function 用 `check_cron_secret` 对比 Vault 中的 lamplight_cron_secret（生产无需 CRON_SECRET 环境变量；本地仍可用 CRON_SECRET）。
-- 生产 VAPID 密钥已生成在 `supabase/.env.production`（gitignored，权限 600；VAPID_SUBJECT 暂为 PENDING_SITE_URL，待 Vercel 网址确定后改为站点 URL，避免把个人邮箱发给推送服务）。公钥已给用户用于 Vercel。
+- 生产 VAPID 密钥已生成在 `supabase/.env.production`（gitignored，权限 600；VAPID_SUBJECT = https://lamplight-plum.vercel.app，不用个人邮箱）。公钥已给用户用于 Vercel。
 
 ## 3. 进行中 / 半完成
 
-- 无代码半成品。以下仅在本地验证、未在云端或真机验证：Auth 邮件（需自定义 SMTP）、Web Push 真实送达、Vercel 部署。
+- 无代码半成品。未在真机验证：Web Push 真实送达、主屏安装后的完整流程。
 
 ## 4. 检查与测试结果（2026-11-30，本机）
 
@@ -51,25 +51,27 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - Playwright E2E（iPhone 13 视口，两个独立账号，本地栈，真实邮件验证码经 Mailpit）：注册→昵称→偏好→拉绳→创建（3:00）→B 看到 A 个人灯与“On the way”及两条提示→加入→匹配动画→到达→刷新恢复计时→同账号第二设备恢复学习页→B 断网结束显示“Waiting to sync”→联网自动同步→A 变 “Studying Solo”→学习记录；页面错误 0。
 - iPhone SE 视觉检查：五人六座桌详情可滚动、不溢出、5 盏独立灯；第 2 步箭头不再被遮挡。
 - Edge Function 本地：错误密钥 403；正确密钥运行；到期提醒被领取、加密并尝试发送、网络失败记为可重试、不重复；pg_cron→pg_net→函数整条链本地跑通（使用本地 Vault 测试值）。
+- 生产冒烟（https://lamplight-plum.vercel.app ，提交 b8ce05a 的构建）：图标/字体/地图 PNG 均 200 且为真实文件（非 LFS 指针）；深链接 SPA 回退正常；sw.js no-cache；manifest 正确；bundle 只含 Supabase URL、publishable key、VAPID 公钥（“sb_secret_” 命中是 supabase-js 库内前缀检查，误报）；Playwright（iPhone 13 视口）SW active、登录页显示、错误账号显示 “Username or password is incorrect.”、断网刷新仍可打开、页面错误 0。未注册任何账号。
+- 云端推送函数：见 §9 阶段 5。
 
 未验证（必须如实说明）：
 - 真实 iPhone：安装到主屏、锁屏推送接收、通知点击恢复、锁屏后计时、真实触控手势 —— **未做**。
 - 推送服务真实送达（APNs/FCM）—— 未做（本地只能验证到发送尝试）。
-- 云端 Supabase、SMTP、Vercel —— 未配置、未部署。
+- 云端完整用户流程（注册/占座/提醒）—— 未在生产跑（没有在生产创建测试账号）；只做了下方生产冒烟。
 - 两台真实手机跨设备同步 —— 仅用两个浏览器上下文模拟。
 
 ## 5. 剩余任务（优先级）
 
-0. 等用户：Vercel 导入并告知网址；Supabase 关闭 Confirm email。然后助手：触发生产构建并验证、配置 VAPID_SUBJECT、（用户 supabase login 后）设置函数密钥并部署函数、Auth URL 配置指引、真机验收。
+0. 用户：Supabase Auth → URL Configuration 设 Site URL/Redirect URLs（不影响用户名密码登录，未核验是否已设）。然后按 README §7 真机验收（用户自己的真实账号，两台 iPhone 或 iPhone + 另一设备），重点锁屏推送。
 1. ✅ 已完成：提交并推送（07fbce5）。
 2. ✅ 已完成：云端迁移（见 §9）。
-3. 配置自定义 SMTP、邮件模板（README §3–4）。
-4. VAPID 密钥、函数部署、Vault 两个密钥（README §5）。
-5. Vercel 导入、设置 3 个 VITE_ 变量、部署；Supabase Auth URL 配置。
+3. ~~SMTP~~ 不再需要（改为用户名密码）。
+4. ✅ 已完成：VAPID 函数密钥、函数部署、Vault（见 §9）。
+5. ✅ 已完成：Vercel 部署（见 §9）；Auth URL 待用户。
 6. 按 README §7 用两台真实 iPhone 验收，尤其推送。
 7. 可选改进：小屏 100% 缩放时标记重叠（原版已有）；`expire_stale_reservations` 的 effective_count 子查询在大规模时可优化。
 
-下一步先做：用户配置 SMTP + 邮件模板 + Auth URL（README §3–4），然后 VAPID/函数部署/Vault（§5），再 Vercel（§6）。可选：为 6 个未建索引的外键加索引的新迁移。
+下一步先做：真机验收（§5 第 0 项）。可选：为 6 个未建索引的外键加索引的新迁移。
 
 ## 6. 关键决定
 
@@ -115,7 +117,8 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
   - Advisors：安全 13 个 WARN 均为有意开放给 authenticated 的 API 函数（service 专用函数未出现在列表，anon 无权限）；2 个 INFO（study_groups/reminder_deliveries 有 RLS 无策略，有意）。性能 INFO：6 个外键无索引、新库未用索引。
   - 18:54 UTC 已确认云端 cron 两个每分钟任务运行成功。
   - 阶段 4：已对云端执行 20261130000500_cron_secret_check（版本号已对齐）；已在云端 Vault 创建 lamplight_functions_url 与 lamplight_cron_secret（后者在数据库内随机生成，未经过任何人）。
-  - 云端仍**未配置**（阶段 4 更新：SMTP 不再需要）：Edge Function 部署与 secrets、Vault 两个值（未配置前提醒派发为空操作，占位过期仍正常）、SMTP、邮件模板、Auth URL。云端无任何测试数据（未在云端跑测试）。
+  - 阶段 5（用户 supabase login 后）：`supabase secrets set --env-file supabase/.env.production` 设置 VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT（值未显示）；`supabase functions deploy hourly-reminders --no-verify-jwt` 已部署。核验：无密钥/错误密钥 POST 均 403；在数据库内用 Vault 两个值经 pg_net 调用函数 → 200 `{"claimed":0,"sent":0,...}`（无到期提醒时的正确结果）；3 个 cron 任务 active。
+  - 云端无任何测试数据（未在云端跑测试、未建测试账号）。APNs/FCM 真实送达未验证。
 - Vercel：项目 `lamplight`（jianyaoluopenns-projects，Hobby），生产网址 https://lamplight-plum.vercel.app ；Production Branch = feature/multiplayer-pwa；3 个 VITE_ 变量已由用户设置。`lamplight.vercel.app` 属于别人（402），不要使用。
 - Supabase Auth（经公开 /auth/v1/settings 核验）：Email 启用、Confirm email 关闭、允许注册。
 - GitHub：已推送 feature/multiplayer-pwa。
@@ -125,7 +128,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - Vercel：导入仓库；Environment Variables：`VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY`、`VITE_VAPID_PUBLIC_KEY`；Settings → Git → Production Branch = `feature/multiplayer-pwa`（用户已获告知：生产将运行开发分支，main 不变）。完成后把生产网址告诉助手。
 - Supabase → Authentication → Sign In / Providers → Email：保持启用、**关闭 Confirm email**、Minimum password length = 8。（关闭前注册会提示被邮箱确认阻挡。）
 - Supabase → Authentication → URL Configuration：Site URL、Redirect URLs（等 Vercel 网址）。
-- 推送：用户执行 `supabase login` 后，助手可执行 `supabase secrets set --env-file supabase/.env.production --project-ref pcfpxslaatbfurtwbgoi` 与 `supabase functions deploy hourly-reminders --no-verify-jwt --project-ref pcfpxslaatbfurtwbgoi`（先把 VAPID_SUBJECT 改为站点 URL）。
+- 推送：✅ 已完成（用户已 supabase login；CLI 2.90.0，本机已登录）。以后改函数后重新部署用同一命令：`supabase functions deploy hourly-reminders --no-verify-jwt --project-ref pcfpxslaatbfurtwbgoi`。
 - 不再需要：SMTP、邮件模板、Vault 手动写入（已完成）。
 
 ## 11. 下一位助手接手指令
