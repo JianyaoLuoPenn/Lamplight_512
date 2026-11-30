@@ -145,3 +145,17 @@ test("every server error code has a friendly message", () => {
   for (const code of ["table_full", "already_has_seat", "reservation_expired", "preferences_required", "offline", "network"])
     assert.notEqual(rules.messageFor(code), rules.messageFor("???"));
 });
+
+test("usernames map to private placeholder logins and are validated", () => {
+  assert.equal(rules.normalizeUsername("  Wren_42 "), "wren_42");
+  assert.equal(rules.usernameToAuthEmail("Wren_42"), "wren_42@users.lamplight.invalid");
+  assert.equal(rules.authEmailToUsername("wren_42@users.lamplight.invalid"), "wren_42");
+  assert.equal(rules.authEmailToUsername("someone@gmail.com"), null);
+  for (const ok of ["abc", "wren_42", "a".repeat(20)]) assert.equal(rules.usernameError(ok), null, ok);
+  for (const bad of ["ab", "1abc", "has space", "a@b", "a".repeat(21), "wren-42", ""]) assert.notEqual(rules.usernameError(bad), null, bad);
+  assert.notEqual(rules.passwordError("short"), null);
+  assert.equal(rules.passwordError("long enough"), null);
+  assert.match(rules.authErrorMessage("User already registered"), /taken/);
+  assert.match(rules.authErrorMessage("Invalid login credentials"), /incorrect/);
+  assert.doesNotMatch(rules.authErrorMessage("Invalid login credentials"), /username is taken/);
+});

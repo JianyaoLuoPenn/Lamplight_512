@@ -5,7 +5,7 @@ import { FLOORS, MODES, SCHOOLS } from "./data";
 import { api } from "./lib/api";
 import type { Lamplight } from "./lib/useLamplight";
 import { enablePush, isStandalone, pushPermission, pushSupported } from "./lib/push";
-import { formatDuration, lampColorFor, messageFor, PARTNER_LABELS, type PreferenceVersion, type StudyRecord } from "./lib/rules";
+import { formatDuration, lampColorFor, messageFor, passwordError, PARTNER_LABELS, type PreferenceVersion, type StudyRecord } from "./lib/rules";
 import { NicknameScreen } from "./AuthScreens";
 
 function useDialog(onClose: () => void) {
@@ -177,6 +177,8 @@ export function AccountPanel({ lp, onClose, onHistory, onLog }: { lp: Lamplight;
   const ref = useDialog(onClose);
   const [renaming, setRenaming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  if (changingPassword) return <ChangePassword lp={lp} onClose={() => setChangingPassword(false)} />;
   if (renaming) {
     return createPortal(
       <div className="modal-backdrop auth-modal" onClick={() => setRenaming(false)}>
@@ -193,9 +195,10 @@ export function AccountPanel({ lp, onClose, onHistory, onLog }: { lp: Lamplight;
         <button className="panel-close" aria-label="Close your library card" onClick={onClose}><PixelIcon name="close" /></button>
         <div className="eyebrow">YOUR LIBRARY CARD</div>
         <h2 id="account-title">{lp.me?.profile?.nickname ?? "Reader"}</h2>
-        <p className="lp-muted">Signed in as {lp.email}. Only you see your email.</p>
+        <p className="lp-muted">Signed in as <strong>{lp.username ?? "your account"}</strong>. Only you see your username.</p>
         <div className="lp-actions">
           <button className="text-button" disabled={!lp.online} onClick={() => setRenaming(true)}>Change nickname <PixelIcon name="arrow" /></button>
+          <button className="text-button" disabled={!lp.online} onClick={() => setChangingPassword(true)}>Change password <PixelIcon name="arrow" /></button>
           <button className="text-button" onClick={onHistory}>Past preferences <PixelIcon name="book" /></button>
           <button className="text-button" onClick={onLog}>Study log <PixelIcon name="book" /></button>
         </div>
@@ -204,6 +207,44 @@ export function AccountPanel({ lp, onClose, onHistory, onLog }: { lp: Lamplight;
           {signingOut ? "Signing out…" : "Sign out"}
         </button>
         <p className="lp-fineprint">Signing out clears Lamplight data saved on this device and stops reminders here. An active seat stays yours until you end it or it expires.</p>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function ChangePassword({ lp, onClose }: { lp: Lamplight; onClose: () => void }) {
+  const ref = useDialog(onClose);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const problem = passwordError(password) ?? (password !== confirm ? "The two passwords don’t match." : null);
+    if (problem) { setStatus({ ok: false, text: problem }); return; }
+    setBusy(true);
+    const { error } = await lp.actions.changePassword(password);
+    setBusy(false);
+    setStatus(error ? { ok: false, text: error } : { ok: true, text: "Password changed. Use it next time you sign in." });
+    if (!error) { setPassword(""); setConfirm(""); }
+  }
+  return createPortal(
+    <div className="modal-backdrop" onClick={onClose}>
+      <div ref={ref} className="parchment lp-sheet" role="dialog" aria-modal="true" aria-labelledby="password-title" onClick={(e) => e.stopPropagation()}>
+        <button className="panel-close" aria-label="Close" onClick={onClose}><PixelIcon name="close" /></button>
+        <h2 id="password-title">Change password</h2>
+        <form onSubmit={submit} className="lp-password-form">
+          <input type="text" autoComplete="username" value={lp.username ?? ""} readOnly hidden />
+          <label className="auth-label" htmlFor="new-password">New password</label>
+          <input id="new-password" className="auth-input" type="password" autoComplete="new-password" maxLength={72}
+            value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
+          <label className="auth-label" htmlFor="confirm-password">Confirm new password</label>
+          <input id="confirm-password" className="auth-input" type="password" autoComplete="new-password" maxLength={72}
+            value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={busy} />
+          {status && <p className={status.ok ? "lp-muted" : "auth-error"} role="status">{status.text}</p>}
+          <button className="wood-button" type="submit" disabled={busy || !lp.online}>{busy ? "Saving…" : "Save password"}</button>
+        </form>
       </div>
     </div>,
     document.body,

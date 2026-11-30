@@ -3,7 +3,7 @@
 // Uses real Auth users (email OTP), real RPCs, real concurrent transactions.
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { admin, anonClient, arrive, call, claim, latestMailCode, newUser, PREFS, ready, resetActivity, rid, secondDevice, tableState } from "./helpers.ts";
+import { admin, anonClient, arrive, call, claim, newUser, PREFS, ready, resetActivity, rid, secondDevice, tableState } from "./helpers.ts";
 
 before(async () => {
   await resetActivity();
@@ -11,29 +11,35 @@ before(async () => {
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
-test("email OTP sign-in through the real mail flow, nickname only, no email exposure", async () => {
-  const email = `otp-${rid().slice(0, 8)}@example.test`;
-  const client = anonClient();
-  const sent = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-  assert.equal(sent.error, null);
-  const code = await latestMailCode(email);
-  assert.ok(code, "code delivered to local Mailpit");
-  const verified = await client.auth.verifyOtp({ email, token: code!, type: "email" });
-  assert.equal(verified.error, null);
-  const user = { id: verified.data.user!.id, email, client };
-  const state0 = await call(user, "get_my_state");
+test("username + password accounts: sign up, wrong password, second device, nickname only, no login id exposure", async () => {
+  const a = await newUser("wren", "");
+  const state0 = await call(a, "get_my_state");
   assert.equal(state0.profile, null, "first login has no nickname yet");
-  assert.equal((await call(user, "set_nickname", { p_nickname: "a@b" })).code, "invalid_nickname");
-  assert.equal((await call(user, "set_nickname", { p_nickname: "  Wren  " })).nickname, "Wren");
-  await ready(user);
-  const c = await claim(user, "fisher-3-0");
+  assert.equal((await call(a, "set_nickname", { p_nickname: "a@b" })).code, "invalid_nickname");
+  assert.equal((await call(a, "set_nickname", { p_nickname: "  Wren  " })).nickname, "Wren");
+  // Same username again is refused.
+  const dup = await anonClient().auth.signUp({ email: a.email, password: "another-password-1" });
+  assert.ok(dup.error || !dup.data.session || dup.data.user?.identities?.length === 0, "duplicate username cannot get a second account");
+  // Wrong password fails; right password on a second device restores the same account.
+  const wrong = await anonClient().auth.signInWithPassword({ email: a.email, password: "not-the-password" });
+  assert.ok(wrong.error);
+  const phone2 = await secondDevice(a);
+  assert.equal((await call(phone2, "get_my_state")).profile.nickname, "Wren");
+  // Password change works and the old password stops working.
+  const changed = await phone2.client.auth.updateUser({ password: "brand-new-password-9" });
+  assert.equal(changed.error, null);
+  assert.ok((await anonClient().auth.signInWithPassword({ email: a.email, password: a.password })).error);
+  assert.equal((await anonClient().auth.signInWithPassword({ email: a.email, password: "brand-new-password-9" })).error, null);
+  // Public map data never contains the username, the placeholder address or user ids.
+  await ready(a);
+  const c = await claim(a, "fisher-3-0");
   assert.equal(c.ok, true);
   const other = await newUser("viewer");
   const lib = JSON.stringify(await call(other, "get_library_state", { p_library_id: "fisher" }));
   assert.ok(lib.includes("Wren"));
-  assert.ok(!lib.includes(email) && !lib.includes("@example.test"), "no email in public map data");
-  assert.ok(!lib.includes(user.id), "no user ids in public map data");
-  await call(user, "end_study", { p_request_id: rid(), p_membership_id: c.membership.id });
+  assert.ok(!lib.includes(a.username) && !lib.includes("lamplight.invalid"), "no login identifiers in public map data");
+  assert.ok(!lib.includes(a.id), "no user ids in public map data");
+  await call(a, "end_study", { p_request_id: rid(), p_membership_id: c.membership.id });
 });
 
 test("preferences: immutable history, dedupe, adopt creates a new version, private to owner", async () => {

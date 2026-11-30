@@ -1,6 +1,6 @@
 # Lamplight HANDOFF
 
-- 更新时间：2026-11-30（阶段 3：已提交推送开发分支；云端 Supabase 迁移已执行并核验；SMTP/Push/Vercel 仍待配置）
+- 更新时间：2026-11-30（阶段 4：登录改为用户名+密码（用户确认），不再需要 SMTP；云端 Vault + cron 密钥检查已就绪；Vercel/Auth 设置/函数部署待用户操作）
 - 项目路径：/Users/aaronluo/Project/Lamplight_512
 - 分支：feature/multiplayer-pwa（从 main@da197fe 创建）
 - 当前提交：07fbce5（已推送到 origin/feature/multiplayer-pwa，用户 2026-11-30 授权）；本 HANDOFF 更新在其后的提交中。main 未改动、未合并。
@@ -31,6 +31,13 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - `tests/db/helpers.ts`、`tests/db/lamplight.db.test.ts`（真实本地数据库）。
 - `tests/e2e/e2e.mjs`、`tests/e2e/visual.mjs`（手动 Playwright 脚本，不在 pnpm test 中）。
 
+## 2b. 阶段 4 变更（用户确认的需求变更，见 REQUIREMENTS 变更记录）
+
+- 登录：用户名 + 密码。用户名映射到 `<username>@users.lamplight.invalid`（src/lib/rules.ts `usernameToAuthEmail`），用户不可见、不收信；用户名私密、不可改；昵称公开可改。忘记密码由管理员用 SQL 重置（README §4，已本地验证）。已登录可改密码（AccountPanel → Change password）。
+- 改动文件：src/lib/rules.ts、src/lib/useLamplight.ts（signUp/signIn/changePassword，返回 username 不再返回 email）、src/AuthScreens.tsx、src/AccountPanel.tsx、src/App.tsx（文案）、src/multiplayer.css、supabase/config.toml（minimum_password_length=8）、tests/db/helpers.ts（测试账号改为真实用户名密码注册）、tests/db/lamplight.db.test.ts（OTP 测试替换为账号测试）、tests/rules.test.ts、tests/e2e/e2e.mjs、README.md、docs/REQUIREMENTS.md。
+- 推送调用方校验：新迁移 20261130000500_cron_secret_check.sql，Edge Function 用 `check_cron_secret` 对比 Vault 中的 lamplight_cron_secret（生产无需 CRON_SECRET 环境变量；本地仍可用 CRON_SECRET）。
+- 生产 VAPID 密钥已生成在 `supabase/.env.production`（gitignored，权限 600；VAPID_SUBJECT 暂为 PENDING_SITE_URL，待 Vercel 网址确定后改为站点 URL，避免把个人邮箱发给推送服务）。公钥已给用户用于 Vercel。
+
 ## 3. 进行中 / 半完成
 
 - 无代码半成品。以下仅在本地验证、未在云端或真机验证：Auth 邮件（需自定义 SMTP）、Web Push 真实送达、Vercel 部署。
@@ -52,6 +59,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 
 ## 5. 剩余任务（优先级）
 
+0. 等用户：Vercel 导入并告知网址；Supabase 关闭 Confirm email。然后助手：触发生产构建并验证、配置 VAPID_SUBJECT、（用户 supabase login 后）设置函数密钥并部署函数、Auth URL 配置指引、真机验收。
 1. ✅ 已完成：提交并推送（07fbce5）。
 2. ✅ 已完成：云端迁移（见 §9）。
 3. 配置自定义 SMTP、邮件模板（README §3–4）。
@@ -105,16 +113,17 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
   - 核验：云端与本地的函数定义、RLS 策略、表授权、函数执行权限 md5 完全一致；33 个函数、67 张桌子/292 座、3 个 cron 任务、Realtime 发布 2 张表、public 表全部启用 RLS。
   - Advisors：安全 13 个 WARN 均为有意开放给 authenticated 的 API 函数（service 专用函数未出现在列表，anon 无权限）；2 个 INFO（study_groups/reminder_deliveries 有 RLS 无策略，有意）。性能 INFO：6 个外键无索引、新库未用索引。
   - 18:54 UTC 已确认云端 cron 两个每分钟任务运行成功。
-  - 云端仍**未配置**：Edge Function 部署与 secrets、Vault 两个值（未配置前提醒派发为空操作，占位过期仍正常）、SMTP、邮件模板、Auth URL。云端无任何测试数据（未在云端跑测试）。
+  - 阶段 4：已对云端执行 20261130000500_cron_secret_check（版本号已对齐）；已在云端 Vault 创建 lamplight_functions_url 与 lamplight_cron_secret（后者在数据库内随机生成，未经过任何人）。
+  - 云端仍**未配置**（阶段 4 更新：SMTP 不再需要）：Edge Function 部署与 secrets、Vault 两个值（未配置前提醒派发为空操作，占位过期仍正常）、SMTP、邮件模板、Auth URL。云端无任何测试数据（未在云端跑测试）。
 - Vercel：**未部署**。GitHub：已推送 feature/multiplayer-pwa。
 
 ## 10. 需要用户完成的配置（只列名称与位置）
 
-- Vercel → Project → Settings → Environment Variables：`VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY`、`VITE_VAPID_PUBLIC_KEY`（修改后需重新部署）。
-- Supabase → Edge Functions → Secrets：`CRON_SECRET`、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT`。
-- Supabase → Vault（SQL）：`lamplight_functions_url`、`lamplight_cron_secret`。
-- Supabase → Authentication → Emails → SMTP Settings（自定义 SMTP）；Email Templates（Magic Link、Confirm signup 含 `{{ .Token }}`）；URL Configuration（Site URL、Redirect URLs）；Rate Limits（邮件/小时）。
-- Supabase → Database → Extensions：pg_cron、pg_net（若迁移无法自动创建）。
+- Vercel：导入仓库；Environment Variables：`VITE_SUPABASE_URL`、`VITE_SUPABASE_PUBLISHABLE_KEY`、`VITE_VAPID_PUBLIC_KEY`；Settings → Git → Production Branch = `feature/multiplayer-pwa`（用户已获告知：生产将运行开发分支，main 不变）。完成后把生产网址告诉助手。
+- Supabase → Authentication → Sign In / Providers → Email：保持启用、**关闭 Confirm email**、Minimum password length = 8。（关闭前注册会提示被邮箱确认阻挡。）
+- Supabase → Authentication → URL Configuration：Site URL、Redirect URLs（等 Vercel 网址）。
+- 推送：用户执行 `supabase login` 后，助手可执行 `supabase secrets set --env-file supabase/.env.production --project-ref pcfpxslaatbfurtwbgoi` 与 `supabase functions deploy hourly-reminders --no-verify-jwt --project-ref pcfpxslaatbfurtwbgoi`（先把 VAPID_SUBJECT 改为站点 URL）。
+- 不再需要：SMTP、邮件模板、Vault 手动写入（已完成）。
 
 ## 11. 下一位助手接手指令
 

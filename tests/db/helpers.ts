@@ -18,7 +18,6 @@ const local = process.env.SUPABASE_URL ? {} as Record<string, string> : localEnv
 export const URL = process.env.SUPABASE_URL ?? local.API_URL;
 export const ANON = process.env.SUPABASE_PUBLISHABLE_KEY ?? local.PUBLISHABLE_KEY ?? local.ANON_KEY;
 export const SERVICE = process.env.SUPABASE_SECRET_KEY ?? local.SECRET_KEY ?? local.SERVICE_ROLE_KEY;
-export const MAILPIT = process.env.MAILPIT_URL ?? local.INBUCKET_URL ?? local.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
 if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(URL ?? "") && process.env.LAMPLIGHT_ALLOW_REMOTE_TESTS !== "1") {
   throw new Error("DB tests create users and reset data: refusing to run against a non-local Supabase.");
@@ -32,17 +31,20 @@ export function anonClient() {
 
 export const rid = () => randomUUID();
 
-export type TestUser = { id: string; email: string; client: SupabaseClient };
+export type TestUser = { id: string; email: string; username: string; password: string; client: SupabaseClient };
 
-/** Real Auth user signed in via a one-time email code (generated server-side, verified by GoTrue). */
+const ACCOUNT_DOMAIN = "users.lamplight.invalid"; // same mapping as src/lib/rules.ts
+
+/** Real account created through the same username + password sign-up the app uses. */
 export async function newUser(label: string, nickname = label): Promise<TestUser> {
-  const email = `${label}-${randomUUID().slice(0, 8)}@example.test`;
-  const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
-  if (error) throw error;
+  const username = `${label.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10) || "u"}_${randomUUID().replace(/-/g, "").slice(0, 8)}`;
+  const email = `${username}@${ACCOUNT_DOMAIN}`;
+  const password = `pw-${randomUUID()}`;
   const client = anonClient();
-  const verified = await client.auth.verifyOtp({ email, token: data.properties.email_otp, type: "email" });
-  if (verified.error) throw verified.error;
-  const user = { id: verified.data.user!.id, email, client };
+  const { data, error } = await client.auth.signUp({ email, password });
+  if (error) throw error;
+  if (!data.session) throw new Error("sign-up returned no session (is email confirmation enabled?)");
+  const user = { id: data.user!.id, email, username, password, client };
   if (nickname) {
     const r = await call(user, "set_nickname", { p_nickname: nickname });
     if (!r.ok) throw new Error(`nickname failed ${JSON.stringify(r)}`);
@@ -50,13 +52,11 @@ export async function newUser(label: string, nickname = label): Promise<TestUser
   return user;
 }
 
-/** A second "device": same account, independent session. */
+/** A second "device": same account, independent password sign-in. */
 export async function secondDevice(user: TestUser): Promise<TestUser> {
-  const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: user.email });
-  if (error) throw error;
   const client = anonClient();
-  const verified = await client.auth.verifyOtp({ email: user.email, token: data.properties.email_otp, type: "email" });
-  if (verified.error) throw verified.error;
+  const { error } = await client.auth.signInWithPassword({ email: user.email, password: user.password });
+  if (error) throw error;
   return { ...user, client };
 }
 
@@ -100,21 +100,4 @@ export async function resetActivity() {
   const now = new Date().toISOString();
   await admin.from("group_members").update({ status: "left", ended_at: now, end_reason: "left" }).is("ended_at", null);
   await admin.from("study_groups").update({ ended_at: now }).is("ended_at", null);
-}
-
-export async function latestMailCode(email: string): Promise<string | null> {
-  for (let i = 0; i < 20; i++) {
-    const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
-    if (res.ok) {
-      const body = (await res.json()) as { messages?: { ID: string }[] };
-      const id = body.messages?.[0]?.ID;
-      if (id) {
-        const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${id}`)).json()) as { Text?: string; HTML?: string };
-        const code = `${msg.Text ?? ""} ${msg.HTML ?? ""}`.match(/\b(\d{6})\b/);
-        if (code) return code[1];
-      }
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  return null;
 }

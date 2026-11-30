@@ -4,7 +4,7 @@ A pixel-art study-partner finder for **Fisher Fine Arts Library**, built as an i
 multiplayer PWA (iPhone: Safari → Share → *Add to Home Screen*).
 
 - **Frontend:** React 19 + Vite 8 + Tailwind v4, hosted on **Vercel**.
-- **Backend:** **Supabase** — Postgres (RLS + SECURITY DEFINER RPCs), Auth (email one-time codes),
+- **Backend:** **Supabase** — Postgres (RLS + SECURITY DEFINER RPCs), Auth (username + password),
   Realtime (change signals), Edge Function (Web Push), Cron (`pg_cron` + `pg_net`).
 - No separate API server.
 
@@ -53,7 +53,7 @@ cp .env.example .env.local     # fill VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHA
 pnpm dev                       # http://localhost:8443
 ```
 
-Sign-in codes for the local stack arrive in **Mailpit**: http://127.0.0.1:54324.
+Create an account in the app with any username + password (8+ characters). No email is involved.
 
 Optional (local push testing): generate VAPID keys with `npx web-push generate-vapid-keys`, put the public key in
 `.env.local` as `VITE_VAPID_PUBLIC_KEY`, and create `supabase/functions/.env` (gitignored) with
@@ -69,7 +69,7 @@ pnpm build       # production build incl. service worker
 pnpm test:db     # REAL database tests against the LOCAL stack only (creates test users; refuses non-local URLs)
 ```
 
-`pnpm test:db` uses real Auth users (email OTP), real RPCs and real concurrent requests
+`pnpm test:db` uses real Auth users (username + password sign-up), real RPCs and real concurrent requests
 (last-seat races, double-device claims, cross swaps). Test data exists only in the local stack.
 
 ---
@@ -90,35 +90,30 @@ Free plan is sufficient to start (see §8 for limits).
 3. **Auth → URL Configuration**
    - Site URL: `https://<your-vercel-domain>`
    - Redirect URLs: `https://<your-vercel-domain>/**` (plus `http://localhost:8443/**` for development)
-4. **Auth → Providers → Email:** enabled; *Confirm email* may stay on (the code itself confirms the address).
-   **Email OTP length:** 6 (the UI accepts 6–10 digits).
-5. **Auth → Email Templates → Magic Link** *and* **Confirm signup**: include the code, e.g.
-   ```html
-   <h2>Your Lamplight sign-in code</h2>
-   <p>Enter this code in Lamplight: <strong>{{ .Token }}</strong></p>
-   ```
-   (Same content as `supabase/templates/magic_link.html`.) Without `{{ .Token }}` users only receive a link, which the app does not use.
-6. **Custom SMTP — required for public sign-up** (see §4).
-7. **Realtime:** nothing to click — the migration adds `table_activity` and `group_members` to the
+4. **Auth → Sign In / Providers → Email:** keep the Email provider **enabled** (it backs username login),
+   turn **Confirm email OFF**, and set **Minimum password length = 8**. "Allow new users to sign up" stays on.
+5. **No SMTP is needed.** Accounts are *username + password*: each username maps to an internal
+   placeholder address `<username>@users.lamplight.invalid` (a reserved, non-deliverable domain) that users
+   never see and that never receives mail.
+6. **Realtime:** nothing to click — the migration adds `table_activity` and `group_members` to the
    `supabase_realtime` publication. RLS still applies to change events.
-8. **Push + Cron:** see §5.
+7. **Push + Cron:** see §5.
 
-## 4. Email delivery (custom SMTP)
+## 4. Accounts and password resets
 
-Supabase's built-in email service **only delivers to addresses that are members of your Supabase
-organization**, has a very low hourly cap, and has no delivery guarantee. It is **not** sufficient for
-"anyone can sign up". Configure your own SMTP before inviting real users:
-
-1. Pick a transactional email provider with a free tier (e.g. Resend, Brevo, Postmark trial, Amazon SES —
-   check their current limits) and verify a sending domain (SPF/DKIM DNS records).
-2. Dashboard → **Authentication → Emails → SMTP Settings** → *Enable custom SMTP*:
-   - Sender email: `no-reply@<your-domain>` · Sender name: `Lamplight`
-   - Host / Port / Username / Password: from the provider (password is stored only in Supabase).
-3. Dashboard → **Authentication → Rate Limits**: raise *emails per hour* to what your provider allows
-   (the default after enabling custom SMTP is low).
-4. Send yourself a code from the deployed app and check spam placement.
-
-Never commit SMTP credentials; they live only in the Supabase dashboard.
+- Usernames: 3–20 characters, letters/numbers/`_`, start with a letter, case-insensitive, unique, private
+  (only for signing in). Other students see only the nickname, which users can change anytime.
+- Signed-in users can change their password under **Library card → Change password**.
+- **Forgot password:** there is no self-service reset (no inbox to send a link to). The admin resets it in
+  the Supabase SQL editor, then tells the user the temporary password through a trusted channel:
+  ```sql
+  update auth.users
+     set encrypted_password = extensions.crypt('<temporary password>', extensions.gen_salt('bf')), updated_at = now()
+   where email = lower('<username>') || '@users.lamplight.invalid';
+  ```
+  Ask the user to change it right after signing in.
+- To remove an account: Dashboard → Authentication → Users → delete (their profile, history, records and
+  push devices are deleted with it; public map data never contained their login name).
 
 ## 5. Hourly reminders (Web Push + Cron)
 
@@ -181,7 +176,7 @@ Home Screen (standalone, no browser bars).
 
 Acceptance script (two real phones, two different email addresses, A and B):
 
-1. A and B each sign in with an emailed code and set a nickname. Sign A in on a second device → same nickname, preferences, history and current session.
+1. A and B each create an account (username + password) and set a nickname. Sign A in on a second device with the same username/password → same nickname, preferences, history and current session. A wrong password is refused.
 2. A completes the front desk (3 steps). Reopen the app → preferences are pre-filled. Library card → *Past preferences* → reuse an old entry → becomes the newest; the old one is unchanged. B cannot see A's history.
 3. A pulls the chain, taps an empty table → *Start a table here* → 3:00 countdown. B sees A's lamp, nickname, preferences and **On the way**, plus the disclosure line, before joining.
 4. B joins. Both tap *I've arrived* → timers start from the server arrival time.
@@ -197,8 +192,8 @@ Acceptance script (two real phones, two different email addresses, A and B):
 ## 8. Free-tier notes (verify current terms before launch)
 
 - **Supabase Free:** limited DB size / MAU / Edge Function invocations; projects **pause after a period
-  of inactivity** (paused projects stop cron jobs and reminders until resumed); built-in SMTP is not for
-  production (§4). Cron and Realtime are available on Free.
+  of inactivity** (paused projects stop cron jobs and reminders until resumed). Cron and Realtime are
+  available on Free.
 - **Vercel Hobby:** intended for personal, non-commercial projects.
 - Upgrading either plan is a decision for the project owner; nothing in this repo requires a paid plan.
 
@@ -207,4 +202,5 @@ Acceptance script (two real phones, two different email addresses, A and B):
 - Seat availability comes only from Lamplight check-ins; there is no physical detection.
 - At 100% zoom on small phones, neighbouring table markers overlap; zoom in (pinch or +) to tap precisely.
 - Web Push on iOS needs the Home Screen app and iOS 16.4+; desktop results do not prove lock-screen delivery.
-- Email sign-in proves inbox access only — it is not Penn identity verification.
+- A Lamplight account is not Penn identity verification; anyone can create one.
+- No self-service password reset; the admin resets passwords (§4).

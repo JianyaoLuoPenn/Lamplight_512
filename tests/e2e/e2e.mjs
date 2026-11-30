@@ -4,36 +4,28 @@ import { chromium, devices } from "playwright";
 const OUT = process.env.SHOTS_DIR || "/tmp/lamplight-shots/";
 import { mkdirSync } from "node:fs"; mkdirSync(OUT, { recursive: true });
 const APP = "http://127.0.0.1:8443/";
-const MAIL = "http://127.0.0.1:54324";
 const exe = process.env.CHROMIUM_PATH || undefined;
 const browser = await chromium.launch({ executablePath: exe });
 const phone = { ...devices["iPhone 13"], defaultBrowserType: undefined };
 const log = (...a) => console.log(...a);
 const errors = [];
 
-async function code(email) {
-  for (let i = 0; i < 40; i++) {
-    const r = await (await fetch(`${MAIL}/api/v1/search?query=${encodeURIComponent("to:" + email)}`)).json();
-    const id = r.messages?.[0]?.ID;
-    if (id) { const m = await (await fetch(`${MAIL}/api/v1/message/${id}`)).json(); const c = (m.Text + m.HTML).match(/\b(\d{6})\b/); if (c) return c[1]; }
-    await new Promise(r => setTimeout(r, 250));
-  }
-  throw new Error("no code");
-}
 
 async function signUp(name) {
   const ctx = await browser.newContext(phone);
   const page = await ctx.newPage();
   page.on("pageerror", e => errors.push(`${name}: ${e.message}`));
   page.on("console", m => { if (m.type() === "error") errors.push(`${name} console: ${m.text()}`); });
-  const email = `${name.toLowerCase()}-${Date.now()}@example.test`;
+  const username = `${name.toLowerCase()}${Date.now() % 1e6}`;
+  const password = "lamplight-test-pw";
   await page.goto(APP);
   await page.getByRole("button", { name: /Tap to enter/ }).click();
-  await page.locator("#auth-email").fill(email);
-  await page.screenshot({ path: OUT + `${name}-01-signin.png` });
-  await page.getByRole("button", { name: /Send my code/ }).click();
-  await page.locator("#auth-code").fill(await code(email));
-  await page.getByRole("button", { name: /^Sign in/ }).click();
+  await page.getByRole("tab", { name: "Create account" }).click();
+  await page.locator("#auth-username").fill(username);
+  await page.locator("#auth-password").fill(password);
+  await page.locator("#auth-confirm").fill(password);
+  await page.screenshot({ path: OUT + `${name}-01-signup.png` });
+  await page.locator("form").getByRole("button", { name: /Create account/ }).click();
   await page.locator("#nickname").fill(name);
   await page.screenshot({ path: OUT + `${name}-02-nickname.png` });
   await page.getByRole("button", { name: /Continue/ }).click();
@@ -47,7 +39,7 @@ async function signUp(name) {
   await page.getByRole("button", { name: "Pull the lamp chain" }).click();
   await page.waitForSelector(".fisher-map");
   await page.waitForTimeout(800);
-  return { ctx, page, email };
+  return { ctx, page, username, password };
 }
 
 const A = await signUp("Ada");
@@ -87,9 +79,11 @@ log(`A after reload: study restored, elapsed ${before}s -> ${after}s`);
 // Same account on a second phone restores the same state.
 const A2ctx = await browser.newContext(phone); const A2 = await A2ctx.newPage();
 await A2.goto(APP); await A2.getByRole("button", { name: /Return to your table|Tap to enter/ }).click();
-await A2.locator("#auth-email").fill(A.email); await A2.getByRole("button", { name: /Send my code/ }).click();
-await A2.locator("#auth-code").fill(await code(A.email).then(async c => { await new Promise(r=>setTimeout(r,500)); return code(A.email); }));
-await A2.getByRole("button", { name: /^Sign in/ }).click();
+await A2.locator("#auth-username").fill(A.username); await A2.locator("#auth-password").fill("wrong-password-1");
+await A2.locator("form").getByRole("button", { name: /^Sign in/ }).click();
+log("A2 wrong password:", await A2.locator(".auth-error").innerText());
+await A2.locator("#auth-password").fill(A.password);
+await A2.locator("form").getByRole("button", { name: /^Sign in/ }).click();
 await A2.waitForSelector(".study-room, .reception", { timeout: 8000 });
 log("A second phone scene:", await A2.evaluate(() => document.querySelector("main")?.className));
 

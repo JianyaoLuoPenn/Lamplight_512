@@ -14,6 +14,9 @@ import {
   type PendingEnd,
   type PreferenceVersion,
   type StudyRecord,
+  authEmailToUsername,
+  authErrorMessage,
+  usernameToAuthEmail,
 } from "./rules";
 import type { Preferences } from "../data";
 
@@ -191,15 +194,26 @@ export function useLamplight() {
 
   const actions = {
     refresh,
-    async sendCode(address: string) {
+    /** Creates a username + password account and signs in. */
+    async signUp(username: string, password: string) {
       if (!supabase) return { error: "not_configured" };
-      const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
-      return { error: error?.message ?? null };
+      const { data, error } = await supabase.auth.signUp({ email: usernameToAuthEmail(username), password });
+      if (error) return { error: authErrorMessage(error.message) };
+      if (!data.session) {
+        // Happens only if "Confirm email" is still enabled in Supabase Auth settings.
+        return { error: "Account created, but sign-in is blocked by an email-confirmation setting. Please contact the admin." };
+      }
+      return { error: null };
     },
-    async verifyCode(address: string, token: string) {
+    async signIn(username: string, password: string) {
       if (!supabase) return { error: "not_configured" };
-      const { error } = await supabase.auth.verifyOtp({ email: address, token, type: "email" });
-      return { error: error?.message ?? null };
+      const { error } = await supabase.auth.signInWithPassword({ email: usernameToAuthEmail(username), password });
+      return { error: error ? authErrorMessage(error.message) : null };
+    },
+    async changePassword(password: string) {
+      if (!supabase) return { error: "not_configured" };
+      const { error } = await supabase.auth.updateUser({ password });
+      return { error: error ? authErrorMessage(error.message) : null };
     },
     async signOut() {
       await Promise.race([disablePushOnThisDevice(), new Promise((r) => setTimeout(r, 2500))]).catch(() => undefined);
@@ -273,7 +287,7 @@ export function useLamplight() {
     configured: !!supabase,
     authReady,
     userId,
-    email,
+    username: authEmailToUsername(email),
     me,
     membership,
     library,

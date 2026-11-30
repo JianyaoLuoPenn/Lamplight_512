@@ -331,3 +331,50 @@ const MESSAGES: Record<string, string> = {
 export function messageFor(code: string | undefined) {
   return (code && MESSAGES[code]) || "Something went wrong. Please try again.";
 }
+
+// ---------------------------------------------------------------------------
+// Username + password accounts
+// ---------------------------------------------------------------------------
+// Supabase Auth needs an email-shaped identifier, so a username maps to a
+// placeholder address on a reserved, non-deliverable domain (RFC 2606 .invalid).
+// It is never shown to anyone and never receives mail.
+export const ACCOUNT_DOMAIN = "users.lamplight.invalid";
+export const USERNAME_PATTERN = /^[a-z][a-z0-9_]{2,19}$/;
+export const MIN_PASSWORD_LENGTH = 8;
+
+export function normalizeUsername(raw: string) {
+  return raw.normalize("NFKC").trim().toLowerCase();
+}
+
+export function usernameError(raw: string): string | null {
+  const name = normalizeUsername(raw);
+  if (!USERNAME_PATTERN.test(name)) return "Usernames are 3–20 characters: letters, numbers or _, starting with a letter.";
+  return null;
+}
+
+export function passwordError(password: string): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH) return `Passwords need at least ${MIN_PASSWORD_LENGTH} characters.`;
+  if (password.length > 72) return "Passwords can be at most 72 characters.";
+  return null;
+}
+
+export function usernameToAuthEmail(raw: string) {
+  return `${normalizeUsername(raw)}@${ACCOUNT_DOMAIN}`;
+}
+
+export function authEmailToUsername(email: string | null | undefined) {
+  if (!email) return null;
+  const suffix = `@${ACCOUNT_DOMAIN}`;
+  return email.toLowerCase().endsWith(suffix) ? email.slice(0, -suffix.length) : null;
+}
+
+export function authErrorMessage(message: string | null | undefined): string {
+  const m = message ?? "";
+  if (/already registered|already exists|user_already_exists/i.test(m)) return "That username is taken. Try another, or sign in.";
+  if (/invalid login credentials|invalid_credentials/i.test(m)) return "Username or password is incorrect.";
+  if (/password/i.test(m) && /(weak|short|least|characters)/i.test(m)) return `Passwords need at least ${MIN_PASSWORD_LENGTH} characters.`;
+  if (/rate|too many|seconds/i.test(m)) return "Too many attempts. Please wait a minute and try again.";
+  if (/signups not allowed|signup.*disabled/i.test(m)) return "New accounts are closed right now.";
+  if (/fetch|network|load failed/i.test(m)) return messageFor("network");
+  return "Something went wrong. Please try again.";
+}

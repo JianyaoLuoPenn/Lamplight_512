@@ -134,3 +134,9 @@
   .your-map-lamp > p { display: none; }
   .lp-availability { font-size: 13px; margin: -6px 0 4px; }
 }
+
+/* ---- Sign in / Create account tabs ---- */
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #8f7a4a; }
+.auth-tabs button { min-height: 44px; font-family: "Pixelify Sans", monospace; font-size: 16px; color: #6f6440; background: #e9dbb8; }
+.auth-tabs button.active { color: #f2dfaf; background: #4a4b30; }
+.lp-password-form { display: grid; gap: 8px; }

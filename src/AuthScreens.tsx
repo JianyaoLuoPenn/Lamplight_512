@@ -1,82 +1,66 @@
 import { useState, type FormEvent } from "react";
 import { Lamp, PixelIcon } from "./PixelArt";
 import type { Lamplight } from "./lib/useLamplight";
-import { messageFor } from "./lib/rules";
+import { messageFor, passwordError, usernameError } from "./lib/rules";
 
-/** Email one-time-code sign-in, in the front-desk parchment style. */
+/** Username + password sign-in / sign-up, in the front-desk parchment style. */
 export function SignInScreen({ lp }: { lp: Lamplight }) {
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [stage, setStage] = useState<"email" | "code">("email");
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function sendCode(event?: FormEvent) {
-    event?.preventDefault();
-    const address = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-    if (!lp.online) {
-      setError(messageFor("offline"));
-      return;
-    }
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!lp.online) { setError(messageFor("offline")); return; }
+    const problem = usernameError(username) ?? (mode === "signup" ? passwordError(password) : password ? null : "Enter your password.");
+    if (problem) { setError(problem); return; }
+    if (mode === "signup" && password !== confirm) { setError("The two passwords don’t match."); return; }
     setBusy(true);
     setError(null);
-    const { error: failure } = await lp.actions.sendCode(address);
+    const { error: failure } = mode === "signup" ? await lp.actions.signUp(username, password) : await lp.actions.signIn(username, password);
     setBusy(false);
-    if (failure) setError(/rate|seconds|too many/i.test(failure) ? "Too many codes requested. Please wait a minute and try again." : "We couldn’t send a code just now. Please try again.");
-    else setStage("code");
+    if (failure) setError(failure);
   }
 
-  async function verify(event: FormEvent) {
-    event.preventDefault();
-    const token = code.replace(/\s/g, "");
-    if (!/^\d{6,10}$/.test(token)) {
-      setError("Enter the code from your email.");
-      return;
-    }
-    setBusy(true);
+  function switchMode(next: "signin" | "signup") {
+    setMode(next);
     setError(null);
-    const { error: failure } = await lp.actions.verifyCode(email.trim().toLowerCase(), token);
-    setBusy(false);
-    if (failure) setError("That code didn’t work or has expired. Request a new one.");
+    setPassword("");
+    setConfirm("");
   }
 
   return (
-    <section className="auth-scene" aria-label="Sign in">
+    <section className="auth-scene" aria-label={mode === "signin" ? "Sign in" : "Create an account"}>
       <div className="auth-lamp" aria-hidden="true"><Lamp quietness={3} /></div>
-      <form className="parchment auth-card" onSubmit={stage === "email" ? sendCode : verify} noValidate>
+      <form className="parchment auth-card" onSubmit={submit} noValidate>
         <div className="eyebrow">THE LIBRARY REGISTER</div>
-        <h2>{stage === "email" ? "Sign in with your email." : "Check your inbox."}</h2>
-        {stage === "email" ? (
-          <>
-            <p>We’ll email you a one-time code. Any email works.</p>
-            <label className="auth-label" htmlFor="auth-email">Email</label>
-            <input id="auth-email" className="auth-input" type="email" inputMode="email" autoComplete="email"
-              autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} required />
-          </>
-        ) : (
-          <>
-            <p>Enter the code we sent to <strong>{email.trim()}</strong>.</p>
-            <label className="auth-label" htmlFor="auth-code">Code</label>
-            <input id="auth-code" className="auth-input auth-code" inputMode="numeric" autoComplete="one-time-code"
-              pattern="[0-9]*" maxLength={10} value={code} onChange={(e) => setCode(e.target.value)} disabled={busy} required autoFocus />
-          </>
-        )}
+        <div className="auth-tabs" role="tablist" aria-label="Account">
+          <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "active" : ""} onClick={() => switchMode("signin")}>Sign in</button>
+          <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "active" : ""} onClick={() => switchMode("signup")}>Create account</button>
+        </div>
+        <h2>{mode === "signin" ? "Welcome back." : "Sign the register."}</h2>
+        <label className="auth-label" htmlFor="auth-username">Username</label>
+        <input id="auth-username" className="auth-input" autoComplete="username" autoCapitalize="none" autoCorrect="off"
+          spellCheck={false} maxLength={20} value={username} onChange={(e) => setUsername(e.target.value)} disabled={busy} required />
+        {mode === "signup" && <p className="auth-fineprint">Private — only used to sign in, and it can’t be changed. Others see your nickname instead.</p>}
+        <label className="auth-label" htmlFor="auth-password">Password</label>
+        <input id="auth-password" className="auth-input" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"}
+          maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} required />
+        {mode === "signup" && <>
+          <label className="auth-label" htmlFor="auth-confirm">Confirm password</label>
+          <input id="auth-confirm" className="auth-input" type="password" autoComplete="new-password"
+            maxLength={72} value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={busy} required />
+        </>}
         {error && <p className="auth-error" role="alert">{error}</p>}
         <button className="wood-button" type="submit" disabled={busy}>
-          {busy ? "One moment…" : stage === "email" ? "Send my code" : "Sign in"} <PixelIcon name="arrow" />
+          {busy ? "One moment…" : mode === "signin" ? "Sign in" : "Create account"} <PixelIcon name="arrow" />
         </button>
-        {stage === "code" && (
-          <div className="auth-secondary">
-            <button type="button" className="text-button" disabled={busy} onClick={() => void sendCode()}>Send a new code</button>
-            <button type="button" className="text-button" disabled={busy} onClick={() => { setStage("email"); setCode(""); setError(null); }}>Use another email</button>
-          </div>
-        )}
         <p className="auth-fineprint">
-          Signing in confirms only that you can read this inbox. It is not Penn identity verification. Other students see your nickname, never your email.
+          {mode === "signin" ? "Forgot your password? Ask the Lamplight admin to reset it. " : ""}
+          A Lamplight account is not Penn identity verification. Other students see only your nickname.
         </p>
       </form>
     </section>

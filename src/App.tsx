@@ -399,7 +399,7 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
               <p>Joining holds a seat for 3 minutes. Tap “I’ve arrived” at the table to start your timer, or the seat is released.</p></div></div>
             <div className="guide-row"><PixelIcon name="leaf" /><div><strong>Quiet comes first.</strong>
               <p>Dimmer lamps mean quieter study; brighter lamps mean more discussion. Match labels are only suggestions.</p></div></div>
-            <p className="prototype-note">{AVAILABILITY_NOTICE} Lamplight does not detect seats or people. Floor artwork is illustrative. Signing in with email is not Penn identity verification.</p>
+            <p className="prototype-note">{AVAILABILITY_NOTICE} Lamplight does not detect seats or people. Floor artwork is illustrative. A Lamplight account is not Penn identity verification.</p>
             <Button onClick={() => setGuide(false)}>Back to the library <PixelIcon name="arrow" /></Button>
           </section>
         </div>
