@@ -64,6 +64,8 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 
 - 2026-11-30 真机反馈“没收到推送”：云端查得 push_subscriptions=0、两个账号 reminders_enabled=false（会话侧正常）。原因是 UI：开关和“允许锁屏通知”是两步，且权限已 granted 但无订阅时按钮被隐藏。已修：AccountPanel ReminderSettings 打开开关即在同一次点击中请求权限并订阅，再设 reminders_enabled；状态按真实订阅（push.ts `hasPushSubscription`）显示，未订阅时给“为本设备开启”按钮。typecheck/26 单测/build 通过；真机未验证。
 
+- 2026-11-30 真机反馈“更新提示点 Refresh 没反应”：UpdatePrompt 改为直接向 registration.waiting 发 SKIP_WAITING、监听 controllerchange 后刷新、3 秒兜底刷新；sw.ts 在 activate 时 clients.claim()。本地 Playwright 模拟更新：点击后刷新、无 waiting、提示消失、无错误。iOS 真机未验证（旧版页面上的按钮无法远程修复，用户需在多任务里关掉 App 再打开来拿到新版）。
+
 ⚠️ **云端提醒间隔当前为 30 秒测试模式**（用户 2026-11-30 要求，用于真机测推送）。测完必须恢复：`update private.settings set value = '3600' where key = 'reminder_interval_seconds';`（云端 SQL Editor 或 MCP execute_sql）。测试模式下通知文字仍写 “N hour(s)”，N 实为 30 秒单位数；cron 每分钟一次，所以约每分钟最多一条。
 
 0. 用户：Supabase Auth → URL Configuration 设 Site URL/Redirect URLs（不影响用户名密码登录，未核验是否已设）。然后按 README §7 真机验收（用户自己的真实账号，两台 iPhone 或 iPhone + 另一设备），重点锁屏推送。

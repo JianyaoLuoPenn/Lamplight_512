@@ -25,6 +25,11 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") void self.skipWaiting();
 });
 
+// After an approved update activates, take control of open pages right away so they can reload into it.
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 type PushPayload = { title?: string; body?: string; tag?: string; url?: string };
 
 self.addEventListener("push", (event) => {
