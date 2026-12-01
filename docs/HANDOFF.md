@@ -55,8 +55,8 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 云端推送函数：见 §9 阶段 5。
 
 未验证（必须如实说明）：
-- 真实 iPhone：安装到主屏、锁屏推送接收、通知点击恢复、锁屏后计时、真实触控手势 —— **未做**。
-- 推送服务真实送达（APNs/FCM）—— 未做（本地只能验证到发送尝试）。
+- 真实 iPhone：安装到主屏、注册、占座/到达、锁屏推送接收 —— 用户已做；通知点击恢复、锁屏后计时、两台手机互看 —— 未确认。
+- 推送真实送达：APNs（iPhone）已验证；FCM/桌面浏览器未验证。
 - 云端完整用户流程（注册/占座/提醒）—— 未在生产跑（没有在生产创建测试账号）；只做了下方生产冒烟。
 - 两台真实手机跨设备同步 —— 仅用两个浏览器上下文模拟。
 
@@ -66,7 +66,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 
 - 2026-11-30 真机反馈“更新提示点 Refresh 没反应”：UpdatePrompt 改为直接向 registration.waiting 发 SKIP_WAITING、监听 controllerchange 后刷新、3 秒兜底刷新；sw.ts 在 activate 时 clients.claim()。本地 Playwright 模拟更新：点击后刷新、无 waiting、提示消失、无错误。iOS 真机未验证（旧版页面上的按钮无法远程修复，用户需在多任务里关掉 App 再打开来拿到新版）。
 
-⚠️ **云端提醒间隔当前为 30 秒测试模式**（用户 2026-11-30 要求，用于真机测推送）。测完必须恢复：`update private.settings set value = '3600' where key = 'reminder_interval_seconds';`（云端 SQL Editor 或 MCP execute_sql）。测试模式下通知文字仍写 “N hour(s)”，N 实为 30 秒单位数；cron 每分钟一次，所以约每分钟最多一条。
+- ✅ 2026-12-01 00:03 UTC 真机锁屏推送验证成功（用户确认收到）：云端 push_subscriptions 1 条（web.push.apple.com），函数返回 claimed 1 / sent 1，reminder_deliveries 记录 sent_count=1。测试结束后云端提醒间隔**已恢复为 3600 秒**。
 
 0. 用户：Supabase Auth → URL Configuration 设 Site URL/Redirect URLs（不影响用户名密码登录，未核验是否已设）。然后按 README §7 真机验收（用户自己的真实账号，两台 iPhone 或 iPhone + 另一设备），重点锁屏推送。
 1. ✅ 已完成：提交并推送（07fbce5）。
@@ -118,7 +118,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 
 - 本地 Supabase（Docker）：运行中；4 个迁移已执行；本地 Vault 已写入 lamplight_functions_url=http://kong:8000/functions/v1 与本地测试 cron secret；本地 cron 每分钟运行。
 - 仍在运行的本地进程：`supabase start` 栈、`supabase functions serve`、`vite`（8443）。可用 `supabase stop` 与结束 vite/functions serve 进程停止；不影响任何云端。
-- 新迁移 `20261130000600_reminder_interval_setting.sql`：`private.settings`（reminder_interval_seconds，默认 3600）+ `private.reminder_interval_seconds()`；reminders_due / claim_due_reminders 改用该间隔。本地已执行，`test:db` 16/16；云端已经 MCP 执行并对齐版本号，**当前值 30（测试模式）**。
+- 新迁移 `20261130000600_reminder_interval_setting.sql`：`private.settings`（reminder_interval_seconds，默认 3600）+ `private.reminder_interval_seconds()`；reminders_due / claim_due_reminders 改用该间隔。本地已执行，`test:db` 16/16；云端已经 MCP 执行并对齐版本号，当前值 3600（30 秒测试已结束）。
 - 云端 Supabase 项目 “LampLight”（pcfpxslaatbfurtwbgoi）：2026-11-30 经 Supabase MCP（apply_migration）执行了全部 4 个迁移（执行前确认项目为空、无迁移历史）。之后把 supabase_migrations.schema_migrations 的版本号改为与仓库文件名一致（20261130000100/0200/0300/0400），以后用 CLI `supabase db push` 不会重复执行。
   - 核验：云端与本地的函数定义、RLS 策略、表授权、函数执行权限 md5 完全一致；33 个函数、67 张桌子/292 座、3 个 cron 任务、Realtime 发布 2 张表、public 表全部启用 RLS。
   - Advisors：安全 13 个 WARN 均为有意开放给 authenticated 的 API 函数（service 专用函数未出现在列表，anon 无权限）；2 个 INFO（study_groups/reminder_deliveries 有 RLS 无策略，有意）。性能 INFO：6 个外键无索引、新库未用索引。
