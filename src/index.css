@@ -7,6 +7,16 @@
   font-weight: 400;
   font-display: swap;
 }
+/* Clearer pixel digits for Pixelify Sans (its 5 reads as S). Declared after the
+   main face so it wins for 0-9 only; see scripts/generate-digit-font.py. */
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("/fonts/lamplight-digits.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
 @font-face {
   font-family: "VT323";
   src: url("/fonts/vt323.ttf") format("truetype");

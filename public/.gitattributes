@@ -2,3 +2,5 @@
 favicon.png -filter -diff -merge -text
 # PWA icons are small and must ship as real PNGs even when the host has no LFS support.
 icons/*.png -filter -diff -merge -text
+# Tiny generated digit font; ship it as a real file even without LFS.
+fonts/lamplight-digits.ttf -filter -diff -merge -text

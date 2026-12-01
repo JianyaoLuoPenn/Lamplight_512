@@ -9,7 +9,7 @@ const MAGIC = {
   ".woff2": [0x77, 0x4f, 0x46, 0x32],
 };
 const required = ["public/fisher/pixel-1-clean.png", "public/fisher/pixel-2-clean.png", "public/fisher/pixel-3-clean.png",
-  "public/fisher/pixel-4-clean.png", "public/fisher/pixel-5-clean.png", "public/fonts/pixelify-sans.ttf", "public/fonts/vt323.ttf",
+  "public/fisher/pixel-4-clean.png", "public/fisher/pixel-5-clean.png", "public/fonts/pixelify-sans.ttf", "public/fonts/vt323.ttf", "public/fonts/lamplight-digits.ttf",
   "public/icons/icon-192.png", "public/icons/icon-512.png", "public/icons/icon-maskable-512.png", "public/icons/apple-touch-icon.png"];
 
 const problems = [];

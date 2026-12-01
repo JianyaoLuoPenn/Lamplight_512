@@ -66,6 +66,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 
 - 2026-11-30 真机反馈“更新提示点 Refresh 没反应”：UpdatePrompt 改为直接向 registration.waiting 发 SKIP_WAITING、监听 controllerchange 后刷新、3 秒兜底刷新；sw.ts 在 activate 时 clients.claim()。本地 Playwright 模拟更新：点击后刷新、无 waiting、提示消失、无错误。iOS 真机未验证（旧版页面上的按钮无法远程修复，用户需在多任务里关掉 App 再打开来拿到新版）。
 
+- 2026-12-01 用户要求：数字（尤其 5）在马赛克字体下不清晰。新增 `public/fonts/lamplight-digits.ttf`（2.2 KB，由 `scripts/generate-digit-font.py` 从 Pixelify Sans 派生，5×7 像素网格、同字宽；需 fonttools + skia-pathops），在 `src/index.css` 以同名 "Pixelify Sans" + `unicode-range: U+0030-0039` 覆盖 0–9，字母不变；VT323 数字本身清晰未改。该字体不走 LFS（public/.gitattributes），已加入 check-assets 必需列表，SW 已预缓存。Chromium 渲染对比已看；iPhone 真机未看。
 - ✅ 2026-12-01 00:03 UTC 真机锁屏推送验证成功（用户确认收到）：云端 push_subscriptions 1 条（web.push.apple.com），函数返回 claimed 1 / sent 1，reminder_deliveries 记录 sent_count=1。测试结束后云端提醒间隔**已恢复为 3600 秒**。
 
 0. 用户：Supabase Auth → URL Configuration 设 Site URL/Redirect URLs（不影响用户名密码登录，未核验是否已设）。然后按 README §7 真机验收（用户自己的真实账号，两台 iPhone 或 iPhone + 另一设备），重点锁屏推送。
