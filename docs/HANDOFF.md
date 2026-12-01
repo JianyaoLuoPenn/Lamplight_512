@@ -69,10 +69,10 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 2026-12-01 用户要求：数字（尤其 5）在马赛克字体下不清晰。新增 `public/fonts/lamplight-digits.ttf`（2.2 KB，由 `scripts/generate-digit-font.py` 从 Pixelify Sans 派生，5×7 像素网格、同字宽；需 fonttools + skia-pathops），在 `src/index.css` 以同名 "Pixelify Sans" + `unicode-range: U+0030-0039` 覆盖 0–9，字母不变；VT323 数字本身清晰未改。该字体不走 LFS（public/.gitattributes），已加入 check-assets 必需列表，SW 已预缓存。Chromium 渲染对比已看；iPhone 真机未看。
 - 2026-12-01 阶段 6（用户要求）：
   - 提醒默认开启：迁移 `20261201000100_reminders_default_on.sql`（profiles.reminders_enabled 默认 true；已有账号不变）。学习页新增 `src/PushNudge.tsx` 卡片，请用户点一下授权锁屏通知（iOS 要求手势），可“Not now”（按账号本地记住）。
-  - 每人自设提醒间隔（mins）：迁移 `20261201000200_reminder_interval_minutes.sql`（profiles.reminder_interval_minutes 默认 60、1–240；`set_reminder_interval`；get_my_state 返回该字段；reminders_due/claim_due_reminders 按每人间隔，claim 返回新增 interval_minutes；删除 0600 的 private.settings 与 private.reminder_interval_seconds）。Edge Function 文案改为 “You've studied for N mins”。AccountPanel 新增 “Every [ ] mins”。应用内提醒同步改为按间隔。
+  - 每人自设提醒间隔（mins）：迁移 `20261201000200_reminder_interval_minutes.sql`（profiles.reminder_interval_minutes 默认 60、1–240；`set_reminder_interval`；get_my_state 返回该字段；reminders_due 与新函数 claim_due_study_reminders 按每人间隔）。Edge Function 文案改为 “You've studied for N mins”。AccountPanel 新增 “Every [ ] mins”。应用内提醒同步改为按间隔。
   - 页眉账号入口改为像素头像 `src/PixelAvatar.tsx`（昵称首字母 + 本人台灯颜色）。
-  - 本地：typecheck 通过；单测 27/27；test:db 17/17；Playwright（本地栈 iPhone 13 视口）新账号提醒默认 On、学习页出现授权卡片、Not now 后刷新不再出现、间隔改为 15 保存成功、页眉头像正确、无页面错误。
-  - 云端：0100（默认开启）已执行（版本号暂为 MCP 时间戳 20261201002709，待对齐）；**0200 在 MCP 确认时被用户拒绝，未执行**。因此前端与新版函数**未推送/未部署**（本地提交未 push），以免线上“Every N mins”保存失败。待用户批准后：执行 0200 → 对齐两个版本号 → `supabase functions deploy hourly-reminders --no-verify-jwt --project-ref pcfpxslaatbfurtwbgoi` → push。
+  - 本地：typecheck 通过；单测 27/27；test:db 17/17（改名后重跑仍 17/17）；Playwright（本地栈 iPhone 13 视口）新账号提醒默认 On、学习页出现授权卡片、Not now 后刷新不再出现、间隔改为 15 保存成功、页眉头像正确、无页面错误。
+  - 云端（用户批准后）：0100、0200 均已执行并对齐版本号（20261201000100/0200）。MCP 确认会拒绝含 drop 的迁移，所以 0200 不删除任何对象：新增 `claim_due_study_reminders`（返回 interval_minutes），旧 `claim_due_reminders` 与 0600 的 `private.settings`/`private.reminder_interval_seconds` 保留但不再使用（本地已对齐为同样状态）。已重新部署 hourly-reminders；用 Vault 密钥经 pg_net 调用 → 200。权限核验：set_reminder_interval 仅 authenticated；claim_due_study_reminders 仅 service_role。真机未验证自定义间隔推送。
 - ✅ 2026-12-01 00:03 UTC 真机锁屏推送验证成功（用户确认收到）：云端 push_subscriptions 1 条（web.push.apple.com），函数返回 claimed 1 / sent 1，reminder_deliveries 记录 sent_count=1。测试结束后云端提醒间隔**已恢复为 3600 秒**。
 
 0. 用户：Supabase Auth → URL Configuration 设 Site URL/Redirect URLs（不影响用户名密码登录，未核验是否已设）。然后按 README §7 真机验收（用户自己的真实账号，两台 iPhone 或 iPhone + 另一设备），重点锁屏推送。

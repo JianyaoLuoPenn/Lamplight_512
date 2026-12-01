@@ -1,5 +1,6 @@
 -- 2026-12-01 user decision: each person chooses how many minutes between study
--- reminders (default 60). Replaces the global test-only interval setting.
+-- reminders (default 60). Replaces the global test-only interval setting from
+-- 20261130000600 (private.settings is left in place but no longer read).
 -- reminder_deliveries.hour now stores the reminder index (elapsed / interval).
 
 alter table public.profiles
@@ -70,11 +71,12 @@ language sql stable set search_path = '' as $$
             and (d.finished_at is not null or d.attempts >= 3 or d.claimed_at >= now() - interval '2 minutes')));
 $$;
 
+-- New name (instead of changing claim_due_reminders' return type) so this migration
+-- only adds/replaces objects. The old claim_due_reminders is no longer called.
 -- Claims at most one reminder per active session: the *current* completed interval.
 -- Missed earlier intervals are skipped, so an outage never causes a burst.
 -- A claimed delivery that has not finished is retried up to 3 attempts.
-drop function public.claim_due_reminders(integer);
-create function public.claim_due_reminders(p_limit integer default 200)
+create function public.claim_due_study_reminders(p_limit integer default 200)
 returns table (membership_id uuid, hour integer, interval_minutes integer, user_id uuid, subscriptions jsonb)
 language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -119,9 +121,6 @@ begin
   end loop;
 end $$;
 
-drop function private.reminder_interval_seconds();
-drop table private.settings;
-
-revoke execute on function public.set_reminder_interval(integer), public.claim_due_reminders(integer) from public, anon, authenticated;
+revoke execute on function public.set_reminder_interval(integer), public.claim_due_study_reminders(integer) from public, anon, authenticated;
 grant execute on function public.set_reminder_interval(integer) to authenticated;
-grant execute on function public.claim_due_reminders(integer) to service_role;
+grant execute on function public.claim_due_study_reminders(integer) to service_role;

@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   if (!allowed) return new Response("forbidden", { status: 403 });
   webpush.setVapidDetails(env("VAPID_SUBJECT"), env("VAPID_PUBLIC_KEY"), env("VAPID_PRIVATE_KEY"));
 
-  const { data, error } = await db.rpc("claim_due_reminders", { p_limit: 200 });
+  const { data, error } = await db.rpc("claim_due_study_reminders", { p_limit: 200 });
   if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500 });
 
   const summary = { claimed: 0, sent: 0, skipped: 0, gone: 0, retry: 0 };

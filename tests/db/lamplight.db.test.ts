@@ -301,7 +301,7 @@ test("RLS: no reading others' private data, no direct writes that bypass RPCs", 
   assert.equal(t!.capacity, 4);
   const exp = await b.client.from("group_members").update({ reserve_expires_at: new Date(Date.now() + 1e9).toISOString() }).eq("user_id", b.id).select();
   assert.ok(exp.error || (exp.data ?? []).length === 0, "cannot extend own hold");
-  assert.equal((await call(b, "claim_due_reminders")).ok, false, "service-only function denied");
+  assert.equal((await call(b, "claim_due_study_reminders")).ok, false, "service-only function denied");
   assert.equal((await call(b, "end_study", { p_request_id: rid(), p_membership_id: c.membership.id })).code, "not_found", "cannot end someone else's session");
   assert.equal((await call(b, "remove_push_subscription", { p_endpoint: "https://push.example.test/a" })).ok, true);
   const { count } = await admin.from("push_subscriptions").select("*", { count: "exact", head: true }).eq("endpoint", "https://push.example.test/a");
@@ -331,19 +331,19 @@ test("hourly reminders: one current-hour claim, no backlog, dedupe, stop after e
   const c = await claim(a, "fisher-4-4");
   await arrive(a, c.membership.id);
   await admin.from("group_members").update({ arrived_at: ago(3.5 * 3_600_000) }).eq("id", c.membership.id);
-  const first = await admin.rpc("claim_due_reminders", { p_limit: 100 });
+  const first = await admin.rpc("claim_due_study_reminders", { p_limit: 100 });
   const mine = (first.data as any[]).filter((r) => r.membership_id === c.membership.id);
   assert.equal(mine.length, 1);
   assert.equal(mine[0].hour, 3, "only the latest completed hour, never hours 1 and 2 as a burst");
   assert.equal(mine[0].subscriptions.length, 1);
   await admin.rpc("record_reminder_result", { p_membership_id: c.membership.id, p_hour: 3, p_sent: 1, p_retry: false, p_gone_endpoints: [] });
-  const second = await admin.rpc("claim_due_reminders", { p_limit: 100 });
+  const second = await admin.rpc("claim_due_study_reminders", { p_limit: 100 });
   assert.equal((second.data as any[]).filter((r) => r.membership_id === c.membership.id).length, 0, "no duplicate for the same hour");
   assert.equal((await admin.rpc("reminder_still_due", { p_membership_id: c.membership.id })).data, true);
   await call(a, "end_study", { p_request_id: rid(), p_membership_id: c.membership.id });
   assert.equal((await admin.rpc("reminder_still_due", { p_membership_id: c.membership.id })).data, false);
   await admin.from("group_members").update({ arrived_at: ago(5 * 3_600_000) }).eq("id", c.membership.id);
-  const third = await admin.rpc("claim_due_reminders", { p_limit: 100 });
+  const third = await admin.rpc("claim_due_study_reminders", { p_limit: 100 });
   assert.equal((third.data as any[]).filter((r) => r.membership_id === c.membership.id).length, 0, "ended sessions get nothing");
 });
 
@@ -356,10 +356,10 @@ test("reminders follow each account's own interval in mins", async () => {
   const c = await claim(a, "fisher-3-1");
   await arrive(a, c.membership.id);
   await admin.from("group_members").update({ arrived_at: ago(10 * 60_000) }).eq("id", c.membership.id);
-  const early = await admin.rpc("claim_due_reminders", { p_limit: 100 });
+  const early = await admin.rpc("claim_due_study_reminders", { p_limit: 100 });
   assert.equal((early.data as any[]).filter((r) => r.membership_id === c.membership.id).length, 0, "nothing before 15 mins");
   await admin.from("group_members").update({ arrived_at: ago(47 * 60_000) }).eq("id", c.membership.id);
-  const due = (await admin.rpc("claim_due_reminders", { p_limit: 100 })).data as any[];
+  const due = (await admin.rpc("claim_due_study_reminders", { p_limit: 100 })).data as any[];
   const mine = due.filter((r) => r.membership_id === c.membership.id);
   assert.equal(mine.length, 1);
   assert.equal(mine[0].hour, 3, "47 mins at a 15-min interval is reminder #3 (45 mins), no backlog");
