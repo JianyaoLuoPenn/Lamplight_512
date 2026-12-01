@@ -234,6 +234,11 @@ export function useLamplight() {
       if (result.ok) setMe((old) => (old?.profile ? { ...old, profile: { ...old.profile, reminders_enabled: enabled } } : old));
       return result;
     },
+    async setReminderInterval(minutes: number) {
+      const result = await api.setReminderInterval(minutes);
+      if (result.ok) setMe((old) => (old?.profile ? { ...old, profile: { ...old.profile, reminder_interval_minutes: minutes } } : old));
+      return result;
+    },
     async savePreferences(prefs: Preferences): Promise<Outcome<{ preference: PreferenceVersion }>> {
       const result = await api.savePreferences(newRequestId(), preferencesToPayload(prefs));
       if (result.ok) setMe((old) => (old ? { ...old, latest_preference: result.preference } : old));

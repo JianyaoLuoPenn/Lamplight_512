@@ -47,6 +47,7 @@ export const api = {
   studyRecords: () => read<StudyRecord[]>("get_study_records", { p_limit: 100 }),
   setNickname: (nickname: string) => rpc<{ nickname: string }>("set_nickname", { p_nickname: nickname }),
   setReminders: (enabled: boolean) => rpc<{ reminders_enabled: boolean }>("set_reminders", { p_enabled: enabled }),
+  setReminderInterval: (minutes: number) => rpc<{ reminder_interval_minutes: number }>("set_reminder_interval", { p_minutes: minutes }),
   savePreferences: (requestId: string, payload: PreferencePayload) =>
     rpc<{ created: boolean; preference: PreferenceVersion }>("save_preferences", { p_request_id: requestId, ...payload }),
   adoptPreference: (requestId: string, versionId: string) =>

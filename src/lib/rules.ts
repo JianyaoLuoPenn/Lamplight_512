@@ -81,7 +81,7 @@ export type Membership = {
 export type MyState = {
   server_now: string;
   user_id: string;
-  profile: { nickname: string; reminders_enabled: boolean } | null;
+  profile: { nickname: string; reminders_enabled: boolean; reminder_interval_minutes?: number } | null;
   latest_preference: PreferenceVersion | null;
   membership: Membership | null;
 };
@@ -262,7 +262,12 @@ export function elapsedStudyMs(arrivedAtIso: string | null, nowMs: number, offse
 }
 
 export function completedHours(arrivedAtIso: string | null, nowMs: number, offsetMs: number) {
-  return Math.floor(elapsedStudyMs(arrivedAtIso, nowMs, offsetMs) / 3_600_000);
+  return completedIntervals(arrivedAtIso, nowMs, offsetMs, 60);
+}
+
+/** Number of full reminder intervals (in minutes) studied so far. */
+export function completedIntervals(arrivedAtIso: string | null, nowMs: number, offsetMs: number, minutes: number) {
+  return Math.floor(elapsedStudyMs(arrivedAtIso, nowMs, offsetMs) / (Math.max(1, minutes) * 60_000));
 }
 
 export function formatCountdown(ms: number) {
@@ -278,9 +283,27 @@ export function formatDuration(seconds: number) {
 }
 
 // ---------------------------------------------------------------------------
-// In-app hourly reminder (foreground only; Web Push covers the lock screen)
+// Study reminders every N mins (in-app while open; Web Push covers the lock screen)
 // ---------------------------------------------------------------------------
-/** Returns the hour to announce, or null. Announces only the latest completed hour, never a backlog. */
+export const REMINDER_DEFAULT_MINUTES = 60;
+export const REMINDER_MIN_MINUTES = 1;
+export const REMINDER_MAX_MINUTES = 240;
+
+export function reminderMinutes(profile: MyState["profile"] | undefined) {
+  return profile?.reminder_interval_minutes ?? REMINDER_DEFAULT_MINUTES;
+}
+
+export function reminderIntervalError(minutes: number) {
+  return Number.isInteger(minutes) && minutes >= REMINDER_MIN_MINUTES && minutes <= REMINDER_MAX_MINUTES
+    ? null : `Choose a whole number of mins from ${REMINDER_MIN_MINUTES} to ${REMINDER_MAX_MINUTES}.`;
+}
+
+/** Same wording as the lock-screen push (supabase/functions/hourly-reminders). */
+export function reminderMessage(index: number, minutes: number) {
+  return `You’ve studied for ${index * minutes} mins. Your seat is still yours.`;
+}
+
+/** Returns the interval index to announce, or null. Announces only the latest one, never a backlog. */
 export function inAppReminderHour(hours: number, lastAnnounced: number) {
   return hours >= 1 && hours > lastAnnounced ? hours : null;
 }
@@ -321,6 +344,7 @@ const MESSAGES: Record<string, string> = {
   preferences_required: "Visit the front desk to confirm your preferences first.",
   reservation_expired: "Your held seat was released after 3 minutes. Pick a table again when you’re ready.",
   membership_ended: "That session already ended.",
+  invalid_interval: "Choose a whole number of mins from 1 to 240.",
   invalid_nickname: "Nicknames are 1–24 characters, without an @.",
   invalid_preferences: "Some preferences look invalid. Please check them again.",
   not_found: "That session couldn’t be found. It may have ended on another device.",

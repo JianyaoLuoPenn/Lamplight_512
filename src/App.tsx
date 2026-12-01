@@ -13,11 +13,13 @@ import { FisherMap, type MapView } from "./FisherMap";
 import { NicknameScreen, SignInScreen } from "./AuthScreens";
 import { AccountPanel, PreferenceHistory, StudyLog } from "./AccountPanel";
 import { UpdatePrompt } from "./UpdatePrompt";
+import { PushNudge } from "./PushNudge";
+import { PixelAvatar } from "./PixelAvatar";
 import { useLamplight, type Lamplight } from "./lib/useLamplight";
 import { readLocal, writeLocal } from "./lib/storage";
 import {
   AVAILABILITY_NOTICE, CROWDING_NOTICE, DISCLOSURE_NOTICE, SOLO_NOTICE, PARTNER_LABELS,
-  completedHours, crowdingWarning, floorFreeSeats, formatCountdown, hasSoloMember, inAppReminderHour,
+  completedIntervals, crowdingWarning, floorFreeSeats, formatCountdown, hasSoloMember, inAppReminderHour, lampColorFor, reminderMessage, reminderMinutes,
   messageFor, pendingEndAppliesTo, reservationRemainingMs, tableOccupancy, tableToPlace, versionToPreferences,
   type Membership, type ServerTable,
 } from "./lib/rules";
@@ -155,17 +157,18 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
     }
   }, [membership?.id, membership?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // In-app hourly reminder (foreground). Lock-screen reminders come from Web Push.
+  // In-app study reminder every N mins (foreground). Lock-screen reminders come from Web Push.
   useEffect(() => {
     if (!membership || membership.status !== "arrived" || !lp.me?.profile?.reminders_enabled) return;
-    const hours = completedHours(membership.arrived_at, now, lp.offset);
-    const last = readLocal<number>(lp.userId, `announced:${membership.id}`) ?? 0;
-    const hour = inAppReminderHour(hours, last);
-    if (hour) {
-      writeLocal(lp.userId, `announced:${membership.id}`, hour);
-      flash(`You’ve studied for ${hour === 1 ? "1 hour" : `${hour} hours`}. Your seat is still yours.`);
+    const minutes = reminderMinutes(lp.me?.profile);
+    const done = completedIntervals(membership.arrived_at, now, lp.offset, minutes);
+    const key = `announced:${membership.id}:${minutes}`;
+    const index = inAppReminderHour(done, readLocal<number>(lp.userId, key) ?? 0);
+    if (index) {
+      writeLocal(lp.userId, key, index);
+      flash(reminderMessage(index, minutes));
     }
-  }, [now, membership, lp.me?.profile?.reminders_enabled, lp.offset, lp.userId, flash]);
+  }, [now, membership, lp.me?.profile, lp.offset, lp.userId, flash]);
 
   useEffect(() => {
     if (!guide) return;
@@ -271,7 +274,8 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
           {scene === "lamp" && <button className="text-button lamp-front-desk" onClick={() => editPreferences("lamp")}>Front desk</button>}
           {signedIn && profile && !["entrance", "signin", "nickname"].includes(scene) && (
             <button className="text-button account-button" aria-label="Your library card" onClick={() => setPanel("account")}>
-              <PixelIcon name="book" /><span className="account-name">{profile.nickname}</span>
+              <PixelAvatar nickname={profile.nickname} color={lp.me?.latest_preference ? lampColorFor(lp.me.latest_preference.school_group_id, lp.me.latest_preference.major) : undefined} />
+              <span className="account-name">{profile.nickname}</span>
             </button>
           )}
           <button ref={guideButton} className="guide-button" aria-label="Field guide" title="Field guide" onClick={() => setGuide(true)}>
@@ -363,7 +367,7 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
         {scene === "study" && membership?.status === "arrived" && (
           <StudyRoom membership={membership} offset={lp.offset} now={now} online={lp.online} ending={ending}
             onBrowse={() => { setFloorState(membership.table?.floor ?? floor); setScene("map"); }}
-            onEnd={() => void endOrLeave("study")} />
+            onEnd={() => void endOrLeave("study")} notice={<PushNudge lp={lp} />} />
         )}
         {scene === "study" && membership?.status !== "arrived" && <EmptyState onBack={() => setScene("map")} />}
         {scene === "completed" && (

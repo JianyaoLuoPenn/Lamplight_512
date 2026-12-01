@@ -1,4 +1,4 @@
-// Sends "You've studied X hours" Web Push reminders.
+// Sends "You've studied for N mins" Web Push reminders, every interval each user chose.
 // Invoked every minute by pg_cron (private.dispatch_reminders) only when a reminder is due.
 // Secrets (Edge Function secrets, never in the client bundle):
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
@@ -10,7 +10,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 type Claim = {
   membership_id: string;
-  hour: number;
+  hour: number; // reminder index = elapsed / interval
+  interval_minutes: number;
   user_id: string;
   subscriptions: { endpoint: string; p256dh: string; auth: string }[];
 };
@@ -28,11 +29,11 @@ function timingSafeEqual(a: string, b: string) {
   return diff === 0;
 }
 
-export function reminderPayload(claim: Pick<Claim, "membership_id" | "hour">) {
-  const hours = claim.hour === 1 ? "1 hour" : `${claim.hour} hours`;
+export function reminderPayload(claim: Pick<Claim, "membership_id" | "hour" | "interval_minutes">) {
+  const minutes = claim.hour * (claim.interval_minutes || 60);
   return JSON.stringify({
     title: "Lamplight",
-    body: `You've studied for ${hours}. Your seat is still yours.`,
+    body: `You've studied for ${minutes} mins. Your seat is still yours.`,
     tag: `lamplight-study-${claim.membership_id}-${claim.hour}`,
     url: "/?resume=study",
     membershipId: claim.membership_id,

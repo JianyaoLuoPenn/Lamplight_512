@@ -5,7 +5,7 @@ import { FLOORS, MODES, SCHOOLS } from "./data";
 import { api } from "./lib/api";
 import type { Lamplight } from "./lib/useLamplight";
 import { enablePush, hasPushSubscription, isStandalone, pushSupported } from "./lib/push";
-import { formatDuration, lampColorFor, messageFor, passwordError, PARTNER_LABELS, type PreferenceVersion, type StudyRecord } from "./lib/rules";
+import { formatDuration, lampColorFor, messageFor, passwordError, PARTNER_LABELS, REMINDER_MAX_MINUTES, REMINDER_MIN_MINUTES, reminderIntervalError, reminderMinutes, type PreferenceVersion, type StudyRecord } from "./lib/rules";
 import { NicknameScreen } from "./AuthScreens";
 
 function useDialog(onClose: () => void) {
@@ -126,7 +126,7 @@ export function StudyLog({ onClose, online }: { onClose: () => void; online: boo
   );
 }
 
-const PUSH_MESSAGES = {
+export const PUSH_MESSAGES = {
   enabled: "Lock-screen reminders are on for this device.",
   denied: "Notifications are blocked. You can allow them in Settings → Notifications → Lamplight. In-app reminders still work.",
   unsupported: "This browser can’t receive push reminders. In-app reminders still work while Lamplight is open.",
@@ -141,6 +141,22 @@ function ReminderSettings({ lp }: { lp: Lamplight }) {
   const [busy, setBusy] = useState(false);
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const canPush = pushSupported();
+  const minutes = reminderMinutes(lp.me?.profile);
+  const [draft, setDraft] = useState(String(minutes));
+  useEffect(() => setDraft(String(minutes)), [minutes]);
+
+  async function saveInterval() {
+    const value = Number(draft);
+    if (value === minutes) return;
+    const problem = reminderIntervalError(value);
+    if (problem) { setStatus(problem); setDraft(String(minutes)); return; }
+    setBusy(true);
+    setStatus(null);
+    const result = await lp.actions.setReminderInterval(value);
+    setBusy(false);
+    setStatus(result.ok ? `Reminders every ${value} mins.` : messageFor(result.code));
+    if (!result.ok) setDraft(String(minutes));
+  }
 
   useEffect(() => {
     let live = true;
@@ -182,20 +198,27 @@ function ReminderSettings({ lp }: { lp: Lamplight }) {
   return (
     <div className="lp-reminders">
       <div className="toggle-row">
-        <span className="field-label" id="reminder-label">Hourly study reminders</span>
+        <span className="field-label" id="reminder-label">Study reminders</span>
         <button type="button" role="switch" aria-labelledby="reminder-label" aria-checked={enabled} disabled={busy || !lp.online}
           className={`pixel-toggle social-toggle ${enabled ? "on" : ""}`} onClick={() => void toggle()}>
           <span className="toggle-knob" /><span>{enabled ? "On" : "Off"}</span>
         </button>
       </div>
-      <p className="lp-muted">A gentle note after each full hour you’ve been checked in. It never ends your session or frees your seat.</p>
+      <p className="lp-muted">A gentle note every {minutes} mins you’ve been checked in. It never ends your session or frees your seat.</p>
+      {enabled && <form className="lp-interval" onSubmit={(e) => { e.preventDefault(); void saveInterval(); }}>
+        <label htmlFor="reminder-interval">Every</label>
+        <input id="reminder-interval" className="auth-input" type="number" inputMode="numeric" min={REMINDER_MIN_MINUTES} max={REMINDER_MAX_MINUTES} step={1}
+          value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={() => void saveInterval()} disabled={busy || !lp.online} aria-describedby="reminder-interval-unit" />
+        <span id="reminder-interval-unit">mins</span>
+        {Number(draft) !== minutes && <button className="text-button" type="submit" disabled={busy || !lp.online}>Save</button>}
+      </form>}
       {enabled && subscribed === false && (
         <button className="text-button" disabled={busy || !lp.online} onClick={() => void retryDevice()}>
           {canPush || isStandalone() ? "Turn on lock-screen notifications for this device" : "Lock-screen notifications (Home Screen app only)"} <PixelIcon name="arrow" />
         </button>
       )}
       {enabled && subscribed && !status && <p className="lp-muted">Lock-screen notifications are on for this device.</p>}
-      {enabled && <p className="lp-fineprint">Push delivery depends on your network, iOS settings and Focus modes, and may not arrive exactly on the hour.</p>}
+      {enabled && <p className="lp-fineprint">Push delivery depends on your network, iOS settings and Focus modes, and may arrive a minute or so late.</p>}
       {status && <p className="lp-muted" role="status">{status}</p>}
     </div>
   );

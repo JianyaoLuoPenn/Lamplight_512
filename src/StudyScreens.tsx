@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Coffee, Lamp, PixelIcon, PixelScene } from "./PixelArt";
 import { academicLampColor, lampBrightness, MODE_DESCRIPTIONS, SCHOOLS } from "./data";
@@ -77,8 +77,9 @@ export function MatchedScreen({ membership }: { membership: Membership }) {
   </section>;
 }
 
-export function StudyRoom({ membership, offset, now, online, ending, onBrowse, onEnd }: {
+export function StudyRoom({ membership, offset, now, online, ending, onBrowse, onEnd, notice }: {
   membership: Membership; offset: number; now: number; online: boolean; ending: boolean; onBrowse: () => void; onEnd: () => void;
+  notice?: ReactNode;
 }) {
   const [exitOpen, setExitOpen] = useState(false);
   const members = membership.members ?? [];
@@ -88,7 +89,8 @@ export function StudyRoom({ membership, offset, now, online, ending, onBrowse, o
     <div className="study-room-top"><StudyClock arrivedAt={membership.arrived_at} offset={offset} now={now} together={together} />
       <div className="table-session-actions"><button className="text-button study-browse-map" disabled={ending} onClick={onBrowse}>Browse Map <PixelIcon name="arrow" /></button></div></div>
     <div className="study-room-heading"><h1>{together ? "Studying Together" : "Studying Solo"}</h1><p>{MODE_DESCRIPTIONS[s.study_mode_level - 1]}</p>
-      {!online && <p className="lp-offline-note" role="status">Offline — your timer keeps running and your seat stays held.</p>}</div>
+      {!online && <p className="lp-offline-note" role="status">Offline — your timer keeps running and your seat stays held.</p>}
+      {notice}</div>
     <div className="study-art-stage"><div className="desk-world study-room-world"><PixelScene scene="study-room" value={ending ? 0 : lampBrightness(s.study_mode_level)} lightColor={lampColorFor(s.school_group_id, s.major)} />
       <div className="room-member-lamps" aria-label={`${Math.max(1, members.length)} lamps, one per student`}>
         {(members.length ? members : [{ member_id: membership.id, school_group_id: s.school_group_id, major: s.major, study_mode_level: s.study_mode_level, nickname: s.nickname }]).map((m) =>

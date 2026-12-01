@@ -140,3 +140,19 @@
 .auth-tabs button { min-height: 44px; font-family: "Pixelify Sans", monospace; font-size: 16px; color: #6f6440; background: #e9dbb8; }
 .auth-tabs button.active { color: #f2dfaf; background: #4a4b30; }
 .lp-password-form { display: grid; gap: 8px; }
+
+/* ---- Lock-screen reminder nudge (study room) ---- */
+.lp-push-nudge { margin: 12px auto 0; width: min(440px, 100%); padding: 12px 14px; display: grid; gap: 8px; text-align: center; }
+.lp-push-nudge p { margin: 0; font-size: 18px; line-height: 1.3; color: #3a412d; }
+.lp-push-nudge-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center; align-items: center; }
+.lp-interval { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 18px; color: #3a412d; }
+.lp-interval .auth-input { width: 84px; margin: 0; text-align: center; }
+
+/* ---- Header avatar (account entry) ---- */
+.pixel-avatar {
+  display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px;
+  font-family: "Pixelify Sans", monospace; font-size: 18px; line-height: 1;
+  border: 2px solid #e1c991; box-shadow: 2px 2px 0 #0d1b17, inset -3px -3px 0 rgba(0, 0, 0, 0.22), inset 3px 3px 0 rgba(255, 255, 255, 0.16);
+  image-rendering: pixelated;
+}
+.account-button:hover .pixel-avatar, .account-button:focus-visible .pixel-avatar { border-color: #f0c674; }

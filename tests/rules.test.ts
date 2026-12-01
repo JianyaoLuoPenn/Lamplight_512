@@ -125,6 +125,20 @@ test("timers derive from persisted server timestamps with a clock offset", () =>
   assert.equal(session.formatStudyDuration(-1), "00:00:00");
 });
 
+test("reminder intervals are chosen in mins", () => {
+  const arrived = "2026-11-30T10:00:00.000Z";
+  assert.equal(rules.completedIntervals(arrived, Date.parse("2026-11-30T10:44:59.000Z"), 0, 15), 2);
+  assert.equal(rules.completedIntervals(arrived, Date.parse("2026-11-30T10:45:00.000Z"), 0, 15), 3);
+  assert.equal(rules.reminderMinutes(null), 60, "default is 60 mins");
+  assert.equal(rules.reminderMinutes({ nickname: "a", reminders_enabled: true, reminder_interval_minutes: 25 }), 25);
+  assert.equal(rules.reminderMessage(3, 15), "You’ve studied for 45 mins. Your seat is still yours.");
+  assert.equal(rules.reminderIntervalError(1), null);
+  assert.equal(rules.reminderIntervalError(240), null);
+  assert.notEqual(rules.reminderIntervalError(0), null);
+  assert.notEqual(rules.reminderIntervalError(241), null);
+  assert.notEqual(rules.reminderIntervalError(12.5), null);
+});
+
 test("in-app reminders announce only the latest hour, never a backlog", () => {
   assert.equal(rules.inAppReminderHour(0, 0), null);
   assert.equal(rules.inAppReminderHour(1, 0), 1);
