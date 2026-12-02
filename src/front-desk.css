@@ -1,0 +1,75 @@
+/* ---------------------------------------------------------------------------
+   Front desk speech bubble on the lamp page (2026-12-02, uu-dev)
+   The bubble lives in .lamp-art-stage (a size container) and is positioned with
+   container units so it follows the drawn desk (x 220–340, y 165–261 of the
+   800×500 scene, centred and cropped by `.desk-world`). It is clamped to stay on
+   screen and to stop just left of the big lamp on narrow phones.
+   --------------------------------------------------------------------------- */
+.lamp-art-stage {
+  --fd-w: max(100cqw, 160cqh);                   /* drawn scene width (see refinements.css) */
+  --fd-cx: calc(50cqw - 0.15 * var(--fd-w));     /* librarian / desk centre x */
+  --fd-top: calc(50cqh - 0.10625 * var(--fd-w)); /* top of the drawn desk */
+}
+
+.front-desk-hit {
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.front-desk-bubble {
+  --fd-left: max(4px, min(calc(var(--fd-cx) - 48px), calc(var(--fd-cx) + 0.05 * var(--fd-w) - 102px)));
+  position: absolute;
+  z-index: 4;
+  left: var(--fd-left);
+  top: calc(var(--fd-top) - 46px);
+  width: 98px;
+  padding: 5px 6px 6px;
+  background: #efe1bd;
+  border: 2px solid #4b3c22;
+  box-shadow: 3px 3px 0 #0d1b17;
+  color: #3d3320;
+  font: 15px/1.05 "VT323", monospace;
+  text-align: left;
+  cursor: pointer;
+  animation: front-desk-bubble-in 500ms steps(5) 700ms both;
+}
+/* Pixel tail pointing at the librarian: dark outline, then parchment fill. */
+.front-desk-bubble::after,
+.front-desk-bubble::before {
+  content: "";
+  position: absolute;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.front-desk-bubble::after {
+  bottom: -10px;
+  left: clamp(8px, calc(var(--fd-cx) - var(--fd-left) - 7px), 78px);
+  width: 12px;
+  height: 10px;
+  background: #4b3c22;
+}
+.front-desk-bubble::before {
+  z-index: 1;
+  bottom: -6px;
+  left: clamp(10px, calc(var(--fd-cx) - var(--fd-left) - 5px), 80px);
+  width: 8px;
+  height: 7px;
+  background: #efe1bd;
+}
+.front-desk-bubble:hover,
+.lamp-art-stage:has(.front-desk-hit:hover) .front-desk-bubble { background: #f7ecd2; transform: translateY(-1px); }
+.front-desk-bubble:hover::before,
+.lamp-art-stage:has(.front-desk-hit:hover) .front-desk-bubble::before { background: #f7ecd2; }
+.front-desk-bubble:focus-visible { outline: 2px solid #f0c674; outline-offset: 3px; }
+.front-desk-bubble:active { transform: translateY(1px); }
+
+@keyframes front-desk-bubble-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .front-desk-bubble { animation: none; }
+}

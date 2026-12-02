@@ -50,6 +50,13 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - **服务端未改**：`claim_seat` 仍只校验物理空位，新规则目前只在前端执行（按钮禁用）。如需强制，需要新迁移 + 本地 `pnpm test:db` + 用户授权后再上云。
 - 检查：`pnpm test` 等价命令 32/32 通过（tests/rules.test.ts 新增 6 条规则用例并替换原 “Just me does not make a table unjoinable”；study-modes 灯亮度用例改为“首位成员决定”）。本环境没有 node_modules，未跑完整 `pnpm typecheck` / `pnpm build`；用 React 类型桩对 App.tsx / rules.ts / data.ts 做了前后对比，无新增类型错误。用模拟数据在无头 Chrome 渲染了 1F 地图（三种偏好 + 五档亮度 + 详情弹窗）检查明暗对比。未在真机 / 真实后端验证。
 
+## 2d. uu-dev 分支：拉灯页前台入口（2026-12-02，用户确认）
+
+- 拉灯页（填完偏好后、学习结束点 Back to the Library 后都会到这里）背景里画的前台改为可点：馆员头上新增对话气泡 “Change your preferences?”（用户在 A 铭牌 / B 木牌 / C 气泡三个手机预览中选了 C）。点气泡或画里的前台 → `editPreferences("lamp")` → 前台三步表单（预填当前偏好）→ 确认后回到拉灯页（沿用原有 editingFrom 流程，未改逻辑）。
+- 新文件 `src/FrontDesk.tsx`（FrontDeskBubble + 透明的 FrontDeskHitArea，后者 tabIndex=-1，键盘/读屏走气泡）和 `src/front-desk.css`（main.tsx 最后引入）。气泡用 `.lamp-art-stage` 的容器单位跟随画里前台的位置，并限制在屏幕内、停在大台灯左侧不遮挡；拉灯动画进行时隐藏。
+- 按用户要求删除页眉的 “Front desk” 文字按钮（App.tsx 与 refinements.css `.lamp-front-desk`）。学习结束页的 “Front Desk · change preferences” 链接保留。组员原有但未使用的 `BackgroundFrontDesk` 组件未改动。
+- 检查：单测 32/32；类型桩对比无新增错误；用真实组件在 iPhone 13 / iPhone SE / Pixel 7 / iPad / 桌面五种尺寸渲染：气泡均完整在屏幕内、不与台灯重叠、高度 ≥ 44px，点气泡和点前台都会触发。完整流程（前台表单 → 回到拉灯页）需真实后端，未在本环境跑。
+
 ## 3. 进行中 / 半完成
 
 - 无代码半成品。未在真机验证：Web Push 真实送达、主屏安装后的完整流程。

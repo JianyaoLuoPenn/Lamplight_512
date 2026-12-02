@@ -15,6 +15,7 @@ import { AccountPanel, PreferenceHistory, StudyLog } from "./AccountPanel";
 import { UpdatePrompt } from "./UpdatePrompt";
 import { PushNudge } from "./PushNudge";
 import { PixelAvatar } from "./PixelAvatar";
+import { FrontDeskBubble, FrontDeskHitArea } from "./FrontDesk";
 import { useLamplight, type Lamplight } from "./lib/useLamplight";
 import { readLocal, writeLocal } from "./lib/storage";
 import {
@@ -271,7 +272,6 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
       <header className="site-header">
         <div className="wordmark" role="img" aria-label="Lamplight"><Lamp /><span>Lamplight</span></div>
         <div className="header-actions">
-          {scene === "lamp" && <button className="text-button lamp-front-desk" onClick={() => editPreferences("lamp")}>Front desk</button>}
           {signedIn && profile && !["entrance", "signin", "nickname"].includes(scene) && (
             <button className="text-button account-button" aria-label="Your library card" onClick={() => setPanel("account")}>
               <PixelAvatar nickname={profile.nickname} color={lp.me?.latest_preference ? lampColorFor(lp.me.latest_preference.school_group_id, lp.me.latest_preference.major) : undefined} />
@@ -337,8 +337,11 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
                 <Lamp on={lit} quietness={preferences.studyModeLevel} color={lampColor} />
                 <PullChain onPull={pull} disabled={lampPulse} />
               </div>
+              {!lampPulse && <FrontDeskHitArea onVisit={() => editPreferences("lamp")} />}
               {lampPulse && <div className="pixel-glow-particles" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} style={{ "--particle": i } as CSSProperties} />)}</div>}
-            </div></div>
+            </div>
+            {!lampPulse && <FrontDeskBubble onVisit={() => editPreferences("lamp")} />}
+            </div>
             <div className="lamp-instruction" aria-live="polite">
               <div className="lit-caption">{lit ? <><PixelIcon name="spark" /> Your lamp is glowing!</> : <span className="chain-arrow">↓</span>}</div>
               <h2>{lampPulse ? "Let your light find its people…" : "Pull the chain to find your study partners."}</h2>
