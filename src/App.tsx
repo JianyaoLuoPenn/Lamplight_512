@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSPrope
 import { createPortal } from "react-dom";
 import { Coffee, Lamp, PixelIcon, PixelScene, StudyTable } from "./PixelArt";
 import {
-  MODE_DESCRIPTIONS, MODES, SCHOOLS, FLOORS, LIBRARIES, schoolForMajor, academicLampColor,
+  MODES, SCHOOLS, FLOORS, LIBRARIES, schoolForMajor, academicLampColor,
   lampBrightness, tableLampAppearance, matchReason, type Place, type Preferences,
 } from "./data";
 import { defaultPreferences, type Scene } from "./session";
@@ -424,7 +424,10 @@ function PreferenceForm({ preferences: p, setPreferences, onContinue, busy, erro
   preferences: Preferences; setPreferences: React.Dispatch<React.SetStateAction<Preferences>>; onContinue: () => void;
   busy: boolean; error: string | null; onHistory: () => void; hasHistory: boolean;
 }) {
+  // Two steps (2026-12-02, uu-dev): 0 = study style (discussion, company, connecting later), 1 = school & major.
+  // Only the arrows move between steps; each step fits on one screen (preferences-fit.css).
   const [step, setStep] = useState(0);
+  const last = step === 1;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [step]);
   function update(value: Partial<Preferences>) { setPreferences((old) => ({ ...old, ...value })); }
@@ -432,44 +435,30 @@ function PreferenceForm({ preferences: p, setPreferences, onContinue, busy, erro
   const suggestion = SCHOOLS.find((school) => school.id === suggested);
   return <div className={`preferences-form preference-step-${step}`}>
     <div className="form-intro preference-intro">
-      <div><span className="preference-progress">Step {step + 1} of 3</span><h2 ref={heading} tabIndex={-1}>{["Your discussion level", "Your school & major", "Your study company"][step]}</h2></div>
-      <p>{["Lamp brightness follows your discussion level.", "Your lamp updates as you choose.", "Your discussion level still comes first."][step]}</p>
-      {hasHistory && step === 0 && <button type="button" className="text-button lp-history-link" onClick={onHistory}>Past preferences <PixelIcon name="book" /></button>}
+      <div>
+        <h2 ref={heading} tabIndex={-1}>{["Your study style", "Your school & major"][step]}</h2>
+        <span className="intro-meta">
+          <span className="preference-progress">Step {step + 1} of 2</span>
+          {hasHistory && step === 0 && <button type="button" className="text-button lp-history-link" onClick={onHistory}>Past preferences <PixelIcon name="book" /></button>}
+        </span>
+      </div>
     </div>
-    <div className={`preference-page preference-page-${step}`} key={step}>
-      {step === 0 && <><div className="study-mode-field">
-        <label className="field-label" htmlFor="study-mode">How much discussion?</label>
-        <PixelSlider id="study-mode" label="Discussion preference" value={p.studyModeLevel} labels={MODES} descriptions={MODE_DESCRIPTIONS}
-          onChange={(level) => update({ studyModeLevel: level, mode: level - 1 })} onCommit={() => setStep(1)} />
-      </div><section className="discussion-guide" aria-label="Choosing your discussion level">
-        <h3>Find your study rhythm</h3>
-        <p>Choose levels 1–2 for silent focus and brief whispers, or 4–5 for shared ideas and discussion. Quiet Study allows occasional conversation.</p>
-      </section></>}
-      {step === 1 && <>
-        <div className="subject-heading"><span className="field-label" id="school-label">Choose your school</span></div>
-        <div className="subjects school-options" role="group" aria-labelledby="school-label">{SCHOOLS.map((school) =>
-          <button type="button" key={school.id} className={`subject ${p.schoolGroupId === school.id ? "selected" : ""}`}
-            aria-pressed={p.schoolGroupId === school.id} title={school.schools.join(", ")} onClick={() => update({ schoolGroupId: school.id })}>
-            <span className="school-swatch" style={{ background: school.color }} /><span>{school.name}</span>
-            {p.schoolGroupId === school.id && <PixelIcon name="check" />}
-          </button>)}</div>
-        <div className="academic-details">
-          <label htmlFor="major">Major <span>Optional</span></label>
-          <MajorAutocomplete value={p.major} schoolId={p.schoolGroupId}
-            onChange={(major) => update({ major })} onSelect={(major) => { update({ major: major.name, schoolGroupId: major.schoolGroupId }); setStep(2); }} />
-          {suggestion && suggested !== p.schoolGroupId && <p className="field-hint"><button type="button" className="text-button major-suggestion" onClick={() => update({ schoolGroupId: suggestion.id })}>Use {suggestion.name}</button></p>}
-          <div className="course-field"><label htmlFor="current-course">Course <span>Optional</span></label>
-            <input id="current-course" value={p.currentCourse} maxLength={30} placeholder="e.g. MATH 2400" onChange={(e) => update({ currentCourse: e.target.value })} />
+    <div className={`preference-page preference-page-${step} ${step === 0 ? "study-style-page" : ""}`} key={step}>
+      {step === 0 && <>
+        <div className="study-style-sliders">
+          <div className="study-mode-field">
+            <span className="field-label section-label" id="study-mode-label">Discussion level</span>
+            <p className="section-hint">Quieter study, dimmer lamp. More discussion, brighter lamp.</p>
+            <PixelSlider id="study-mode" label="Discussion level" value={p.studyModeLevel} labels={MODES} showValue={false}
+              onChange={(level) => update({ studyModeLevel: level, mode: level - 1 })} />
+          </div>
+          <div className="group-size-field">
+            <span className="field-label section-label" id="group-size-label">Study company</span>
+            <PixelSlider id="group-size" label="Study company" value={p.maxGroupSize <= 2 ? p.maxGroupSize : 3} showValue={false}
+              labels={["Just me", "One study partner", "Multiple study partners"]}
+              onChange={(value) => { const maxGroupSize = value === 3 ? 4 : value; update({ maxGroupSize, group: maxGroupSize > 1 }); }} />
           </div>
         </div>
-      </>}
-      {step === 2 && <><div className="group-size-field">
-        <label className="field-label" htmlFor="group-size">Who would you like to study with?</label>
-        <PixelSlider id="group-size" label="Study partner preference" value={p.maxGroupSize <= 2 ? p.maxGroupSize : 3}
-          labels={["Just me", "One study partner", "Multiple study partners"]}
-          descriptions={["You’d rather study on your own. Others may still use free seats at your table.", "A little focused company, with one study partner.", "A shared table with room for more study company."]}
-          onChange={(value) => { const maxGroupSize = value === 3 ? 4 : value; update({ maxGroupSize, group: maxGroupSize > 1 }); }} />
-      </div>
         <div className="social-preference" role="group" aria-labelledby="social-label">
           <div className="toggle-row">
             <span className="field-label" id="social-label">Open to connecting later?</span>
@@ -479,13 +468,35 @@ function PreferenceForm({ preferences: p, setPreferences, onContinue, busy, erro
             </button>
           </div>
           <p className="field-hint">This is about connecting later, not permission to interrupt your study time.</p>
-        </div></>}
+        </div>
+      </>}
+      {step === 1 && <>
+        <div className="subject-heading">
+          <span className="field-label section-label" id="school-label">Choose your school</span>
+          <p className="section-hint">Every major has its own colour; majors in the same school share one colour family.</p>
+        </div>
+        <div className="subjects school-options" role="group" aria-labelledby="school-label">{SCHOOLS.map((school) =>
+          <button type="button" key={school.id} className={`subject ${p.schoolGroupId === school.id ? "selected" : ""}`}
+            aria-pressed={p.schoolGroupId === school.id} title={school.schools.join(", ")} onClick={() => update({ schoolGroupId: school.id })}>
+            <span className="school-swatch" style={{ background: school.color }} /><span>{school.name}</span>
+            {p.schoolGroupId === school.id && <PixelIcon name="check" />}
+          </button>)}</div>
+        <div className="academic-details">
+          <label htmlFor="major">Major <span>Optional</span></label>
+          <MajorAutocomplete value={p.major} schoolId={p.schoolGroupId}
+            onChange={(major) => update({ major })} onSelect={(major) => update({ major: major.name, schoolGroupId: major.schoolGroupId })} />
+          {suggestion && suggested !== p.schoolGroupId && <p className="field-hint"><button type="button" className="text-button major-suggestion" onClick={() => update({ schoolGroupId: suggestion.id })}>Use {suggestion.name}</button></p>}
+          <div className="course-field"><label htmlFor="current-course">Course <span>Optional</span></label>
+            <input id="current-course" value={p.currentCourse} maxLength={30} placeholder="e.g. MATH 2400" onChange={(e) => update({ currentCourse: e.target.value })} />
+          </div>
+        </div>
+      </>}
     </div>
     {error && <p className="auth-error" role="alert">{error}</p>}
     <nav className="form-bottom preference-navigation" aria-label="Preference pages">
       <button type="button" className="preference-arrow" aria-label="Previous preference page" disabled={step === 0 || busy} onClick={() => setStep(step - 1)}><PixelIcon name="arrow" className="arrow-back" /></button>
-      <span>{busy ? "Saving your preferences…" : step === 2 ? "Confirm & continue to your lamp" : "Choose, or use the arrows"}</span>
-      <button type="button" className="preference-arrow" disabled={busy} aria-label={step === 2 ? "Confirm preferences" : "Next preference page"} onClick={() => (step === 2 ? onContinue() : setStep(step + 1))}><PixelIcon name="arrow" /></button>
+      <span>{busy ? "Saving your preferences…" : ""}</span>
+      <button type="button" className="preference-arrow" disabled={busy} aria-label={last ? "Confirm preferences" : "Next preference page"} onClick={() => (last ? onContinue() : setStep(step + 1))}><PixelIcon name="arrow" /></button>
     </nav>
   </div>;
 }

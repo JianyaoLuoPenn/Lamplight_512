@@ -177,7 +177,7 @@ Home Screen (standalone, no browser bars).
 Acceptance script (two real phones, two different email addresses, A and B):
 
 1. A and B each create an account (username + password) and set a nickname. Sign A in on a second device with the same username/password → same nickname, preferences, history and current session. A wrong password is refused.
-2. A completes the front desk (3 steps). Reopen the app → preferences are pre-filled. Library card → *Past preferences* → reuse an old entry → becomes the newest; the old one is unchanged. B cannot see A's history.
+2. A completes the front desk (2 steps). Reopen the app → preferences are pre-filled. Library card → *Past preferences* → reuse an old entry → becomes the newest; the old one is unchanged. B cannot see A's history.
 3. A pulls the chain, taps an empty table → *Start a table here* → 3:00 countdown. B sees A's lamp, nickname, preferences and **On the way**, plus the disclosure line, before joining.
 4. B joins. Both tap *I've arrived* → timers start from the server arrival time.
 5. A changes preferences at the front desk → B still sees A's original snapshot.

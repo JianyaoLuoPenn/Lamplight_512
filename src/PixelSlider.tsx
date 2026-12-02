@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Lamp } from "./PixelArt";
 
 /** Existing lamp slider artwork; continuous drag with a discrete committed value. */
-export function PixelSlider({ id, label, value, labels, descriptions, onChange, onCommit }: {
+export function PixelSlider({ id, label, value, labels, descriptions, onChange, onCommit, showValue = true }: {
   id: string; label: string; value: number; labels: readonly string[];
   descriptions?: readonly string[]; onChange: (value: number) => void; onCommit?: (value: number) => void;
+  /** Show the large "current choice · n / count" heading above the slider. */
+  showValue?: boolean;
 }) {
   const [draft, setDraft] = useState(value);
   const dragging = useRef(false);
@@ -16,7 +18,7 @@ export function PixelSlider({ id, label, value, labels, descriptions, onChange, 
     dragging.current = false; setDraft(snap(draft)); onChange(snap(draft)); onCommit?.(snap(draft));
   }
   return <div className="pixel-choice-slider">
-    <div className="mode-value"><Lamp /><strong>{labels[value - 1]}</strong><span>{value} / {count}</span></div>
+    {showValue && <div className="mode-value"><Lamp /><strong>{labels[value - 1]}</strong><span>{value} / {count}</span></div>}
     <div className="mode-slider">
       <div className="slider-track" aria-hidden="true">{labels.map((name, i) => <span key={name} className="slider-tick" style={{ left: `${i / (count - 1) * 100}%` }} />)}</div>
       <input id={id} type="range" min={1} max={count} step={0.01} value={draft}

@@ -29,11 +29,12 @@ async function signUp(name) {
   await page.locator("#nickname").fill(name);
   await page.screenshot({ path: OUT + `${name}-02-nickname.png` });
   await page.getByRole("button", { name: /Continue/ }).click();
+  // Step 1 of 2: study style (discussion level, study company, connecting later)
+  if (name === "Ada") await page.getByRole("button", { name: "Just me" }).click();
   await page.getByRole("button", { name: "Next preference page" }).click();
+  // Step 2 of 2: school & major
   await page.getByRole("button", { name: /Engineering/ }).click();
   await page.locator("#current-course").fill(name === "Ada" ? "CIS 1200" : "MATH 2400");
-  await page.getByRole("button", { name: "Next preference page" }).click();
-  if (name === "Ada") await page.getByRole("button", { name: "Just me" }).click();
   await page.screenshot({ path: OUT + `${name}-03-prefs.png` });
   await page.getByRole("button", { name: "Confirm preferences" }).click();
   await page.getByRole("button", { name: "Pull the lamp chain" }).click();

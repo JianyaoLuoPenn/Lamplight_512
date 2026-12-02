@@ -6,6 +6,7 @@ import './refinements.css'
 import './multiplayer.css'
 import './map-access.css'
 import './front-desk.css'
+import './preferences-fit.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

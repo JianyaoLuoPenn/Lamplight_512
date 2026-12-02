@@ -57,6 +57,22 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 按用户要求删除页眉的 “Front desk” 文字按钮（App.tsx 与 refinements.css `.lamp-front-desk`）。学习结束页的 “Front Desk · change preferences” 链接保留。组员原有但未使用的 `BackgroundFrontDesk` 组件未改动。
 - 检查：单测 32/32；类型桩对比无新增错误；用真实组件在 iPhone 13 / iPhone SE / Pixel 7 / iPad / 桌面五种尺寸渲染：气泡均完整在屏幕内、不与台灯重叠、高度 ≥ 44px，点气泡和点前台都会触发。完整流程（前台表单 → 回到拉灯页）需真实后端，未在本环境跑。
 
+## 2e. uu-dev 分支：前台三步偏好表单（2026-12-02，用户确认）
+
+- 只能点箭头翻页：去掉第 1 页滑块提交后自动跳页、第 2 页选专业后自动跳页；删掉箭头中间的 “Choose, or use the arrows”（第 3 页保留 “Confirm & continue to your lamp”）。
+- 第 1 页：删 “How much discussion?”、滑块上方的当前档位大字（PixelSlider 新增 `showValue`，第 1 页传 false）、每档解释、“Find your study rhythm” 板块；副标题改为 “Quieter study, dimmer lamp. More discussion, brighter lamp.”
+- 第 2 页：副标题改为 “Every major has its own colour; majors in the same school share one colour family.”；删 MajorAutocomplete 的 “Type any Penn major or your own program.” 及其 aria-describedby。
+- 第 3 页：删副标题 “Your discussion level still comes first.” 与三档解释（其中 Just me 的旧解释与新亮桌规则矛盾）。滑块上方 “Multiple study partners 3 / 3” 大字按用户要求保留。
+- 每页不滚动：新文件 `src/preferences-fit.css`（main.tsx 最后引入）。前台馆员画仍按固定比例占高度，三页在同一设备上大小一致；矮屏上比例减小（≤820px 高、≤700px、≤660px 三档）。宽屏（>760px）学院按钮 4 列、Major 与 Course 同一行；手机压缩字号与间距；第 1 页五个档位名在手机上改 14px，修复 “Light/Active Discussion” 互相挤在一起的原有问题。去掉 multiplayer.css 里底部箭头的 sticky 负边距（内容已放得下）；对话框 overflow:auto 仅作极端小屏兜底。
+- 检查：单测 32/32；类型桩对比无新增错误；用真实 PreferenceForm 在 9 种尺寸（iPhone SE 主屏/浏览器、13 mini、iPhone 13 Safari/主屏、Pixel 7、iPad、1366×768、1440×900）× 三页 × 普通/最坏情况（学院与专业不一致时出现 “Use …” 提示）测量：对话框与整页滚动量全部为 0，三页馆员画高度一致；脚本确认点档位、拖滑块、选专业都不再跳页，箭头与确认正常。
+
+## 2f. uu-dev 分支：前台偏好改为两步（2026-12-02，用户确认；取代 2e 的三页结构）
+
+- `PreferenceForm` 改为两步：第 1 步 “Your study style”（小标题 Discussion level + 说明 “Quieter study, dimmer lamp. More discussion, brighter lamp.”、Study company、Open to connecting later?），第 2 步 “Your school & major”（Choose your school 下方说明 “Every major has its own colour; …”）。两个滑块都不显示当前档位大字、不显示每档解释；“Step x of 2” 与 “Past preferences” 叠放在标题右侧；箭头中间不放文字（仅保存中显示 “Saving your preferences…”）；最后一步右箭头 aria-label 为 “Confirm preferences”。
+- `src/preferences-fit.css` 重写：两步长度相近（学院按钮放大：宽屏 62px、手机 46px、iPhone SE 42px；出现 “Use …” 提示时手机按钮自动缩 4px）；宽屏两个滑块并排、学院 4 列、Major 与 Course 同行；馆员画两步同高，矮屏缩小（≤820 / ≤700 / ≤660px 高三档）。“Use …” 链接改为与 “Penn reference lists” 相同的深棕色 #746541、同字号。
+- 同步：`tests/e2e/e2e.mjs`、`tests/e2e/visual.mjs` 按两步流程修改（未在本环境运行，需本地 Supabase）；README 验收脚本 “3 steps” → “2 steps”；REQUIREMENTS 第二节与变更记录。
+- 检查：单测 32/32；类型桩对比无新增错误；真实 PreferenceForm 在 9 种尺寸 × 正常/特殊情况 共 18 组：两步对话框与整页滚动均为 0，两步馆员画同高，底部箭头在屏内，确认可触发；两步内容高度正常情况相差 ≤2%，特殊情况第 2 步长 3–9%。行为脚本确认点档位/拖滑块/选专业都不跳页，所有删除的文字均不再出现。
+
 ## 3. 进行中 / 半完成
 
 - 无代码半成品。未在真机验证：Web Push 真实送达、主屏安装后的完整流程。

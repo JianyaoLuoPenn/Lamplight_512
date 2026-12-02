@@ -22,7 +22,7 @@ export function MajorAutocomplete({value,schoolId,onChange,onSelect}:{
   }}>
     <input ref={input} id="major" role="combobox" autoComplete="off" aria-autocomplete="list" aria-expanded={expanded}
       aria-controls={`${id}-list`} aria-activedescendant={expanded && active>=0 ? `${id}-${active}` : undefined}
-      aria-describedby={`${id}-hint`} value={value} maxLength={80} placeholder="Start typing any Penn major…"
+      value={value} maxLength={80} placeholder="Start typing any Penn major…"
       onFocus={()=>{const bounds=input.current?.getBoundingClientRect(); setAbove(!!bounds && window.innerHeight-bounds.bottom<230 && bounds.top>230); setOpen(true);}} onChange={event=>{onChange(event.target.value);setActive(-1);setOpen(true);}}
       onKeyDown={event=>{
         if(event.nativeEvent.isComposing)return;
@@ -40,7 +40,6 @@ export function MajorAutocomplete({value,schoolId,onChange,onSelect}:{
         <span><strong>{option.name}</strong><small>{SCHOOLS.find(s=>s.id===option.schoolGroupId)?.name} · {option.kind}</small></span>
       </button>)}
     </div>}
-    <p className="field-hint" id={`${id}-hint`}>Type any Penn major or your own program.</p>
     {open && value.trim() && !options.length && <p className="field-hint" role="status">No exact reference match yet. You can keep your own program name.</p>}
     <button type="button" className="major-reference" onClick={()=>reference.current?.showModal()}>Penn reference lists</button>
     <dialog ref={reference} className="parchment major-reference-dialog">
