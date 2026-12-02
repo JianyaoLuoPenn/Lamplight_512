@@ -89,6 +89,13 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - `src/FisherMap.tsx`：图层上设 `--map-label`，在原图和桌子之间渲染遮盖块、标题、指南针（aria-hidden，读屏仍读图片 alt 和地图 aria-label）。导航页用同一组件，同样生效。
 - 检查：单测 35/35（`tests/map-geometry.test.ts` 新增标题字号与遮盖块两条）；类型桩无新增错误；真实组件在 6 种尺寸 × 5 层：标题/指南针五层位置、大小相同，不压住桌子，页面不滚动；与用户确认的预览逐像素一致。
 
+## 2i. uu-dev 分支：Past preferences 点一条自动填表（2026-12-02，用户确认预览）
+
+- `src/AccountPanel.tsx` 的 `PreferenceHistory`：每条历史整块是一个按钮（日期、Current/Reused 标记、偏好摘要、箭头），去掉 “Use these again” 按钮；说明改为 “Tap one to fill in your answers. Nothing is saved until you confirm.”；属性由 `onAdopted` 改为 `onPick`。新文件 `src/preference-history.css`（main.tsx 最后引入）。
+- `src/App.tsx` 新增 `pickPastPreference`：只把这条历史填进前台表单（第 1 步讨论程度、学习伙伴人数、是否愿意之后交流；第 2 步学院、专业、课程），关掉列表，不保存、不翻页；仍要按箭头翻页，最后一个箭头确认时才保存（`save_preferences`，与最新一条相同则不重复建历史）。从右上角头像菜单打开时，先进入前台（在地图或有座位时确认后回地图，否则回拉灯页）。
+- 不再调用 `adoptPreference`（`api.ts`、`useLamplight.ts`、数据库函数 `adopt_preference_version` 保留未删）；以后新建的历史不会再有 “Reused” 标记，旧记录照常显示。
+- 检查：真实组件在 iPhone 13 / SE 上与用户确认的预览逐像素一致；点一条后表单填好、停在第 1 步、未触发保存，按箭头到第 2 步学院/专业/课程已填；单测 35/35；类型桩无新增错误。
+
 ## 3. 进行中 / 半完成
 
 - 无代码半成品。未在真机验证：Web Push 真实送达、主屏安装后的完整流程。

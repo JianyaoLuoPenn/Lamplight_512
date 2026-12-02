@@ -22,7 +22,7 @@ import {
   AVAILABILITY_NOTICE, CROWDING_NOTICE, DISCLOSURE_NOTICE, SOLO_NOTICE, PARTNER_LABELS,
   completedIntervals, crowdingWarning, floorFreeSeats, formatCountdown, hasSoloMember, inAppReminderHour, lampColorFor, reminderMessage, reminderMinutes,
   messageFor, pendingEndAppliesTo, reservationRemainingMs, tableOccupancy, tableToPlace, versionToPreferences,
-  partnerPreferenceFromSize, tableAccess, type Membership, type PartnerPreference, type ServerTable,
+  partnerPreferenceFromSize, tableAccess, type Membership, type PartnerPreference, type PreferenceVersion, type ServerTable,
 } from "./lib/rules";
 import "./v2.css";
 
@@ -203,6 +203,13 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
     setBusy(false);
     if (!result.ok) { setSaveError(messageFor(result.code)); return; }
     go(editingFrom ?? "lamp");
+  }
+  // 2026-12-02 (uu-dev): a past entry only fills in the front-desk form; the arrows still move between
+  // steps and the last one saves. Picked from the account menu elsewhere, it opens the front desk first.
+  function pickPastPreference(v: PreferenceVersion) {
+    setPreferencesState(versionToPreferences(v, LIBRARY_NAME));
+    setPanel(null);
+    if (scene !== "reception") editPreferences(scene === "map" || membership ? "map" : "lamp");
   }
   function editPreferences(from: "lamp" | "map") {
     if (searchTimer.current !== null) { clearTimeout(searchTimer.current); searchTimer.current = null; }
@@ -386,8 +393,7 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
       </footer>}
 
       {panel === "account" && <AccountPanel lp={lp} onClose={() => setPanel(null)} onHistory={() => setPanel("history")} onLog={() => setPanel("log")} />}
-      {panel === "history" && <PreferenceHistory lp={lp} onClose={() => setPanel(null)}
-        onAdopted={(v) => { setPreferencesState(versionToPreferences(v, LIBRARY_NAME)); setPanel(null); flash("Those preferences are your newest choice. Your current table keeps the ones you joined with."); }} />}
+      {panel === "history" && <PreferenceHistory lp={lp} onClose={() => setPanel(null)} onPick={pickPastPreference} />}
       {panel === "log" && <StudyLog online={lp.online} onClose={() => setPanel(null)} />}
       <UpdatePrompt holdUpdate={busy || ending} />
 

@@ -8,6 +8,7 @@ import './map-access.css'
 import './front-desk.css'
 import './preferences-fit.css'
 import './map-page.css'
+import './preference-history.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

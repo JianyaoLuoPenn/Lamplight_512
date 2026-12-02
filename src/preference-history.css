@@ -1,0 +1,16 @@
+/* ---------------------------------------------------------------------------
+   Past preferences (2026-12-02, uu-dev): each entry is one tappable card that
+   fills in the front-desk form. Nothing is saved until the form is confirmed.
+   --------------------------------------------------------------------------- */
+.history-pick {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px;
+  padding: 10px 12px; text-align: left; color: inherit; font: inherit; cursor: pointer;
+  background: rgba(255, 248, 228, 0.42); border: 1px solid #b29a6299; box-shadow: 2px 2px 0 #b29a6255;
+}
+.history-pick:hover, .history-pick:focus-visible { background: rgba(255, 238, 196, 0.75); border-color: #8a6d3b; outline: none; }
+.history-pick:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #b29a6255; }
+.history-pick-top { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.history-pick-top time { font-size: 15px; color: #7c6e49; }
+.history-tag { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #5b5634; border: 1px solid #b29a62; padding: 0 5px; }
+.history-pick .pref-summary { min-width: 0; }
+.history-pick-arrow { width: 18px; height: 18px; color: #6f6440; }

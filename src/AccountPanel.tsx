@@ -45,45 +45,46 @@ export function PreferenceSummary({ v }: { v: Pick<PreferenceVersion, "study_mod
   );
 }
 
-/** Private preference history. Choosing an old version creates a new current version. */
-export function PreferenceHistory({ lp, onClose, onAdopted }: { lp: Lamplight; onClose: () => void; onAdopted: (v: PreferenceVersion) => void }) {
+/**
+ * Private preference history (2026-12-02, uu-dev). Tapping an entry only fills in the front-desk form;
+ * nothing is saved until the person confirms with the form's last arrow, which saves a new current
+ * version (save_preferences skips a duplicate). Past entries are never changed.
+ */
+export function PreferenceHistory({ lp, onClose, onPick }: { lp: Lamplight; onClose: () => void; onPick: (v: PreferenceVersion) => void }) {
   const ref = useDialog(onClose);
   const [items, setItems] = useState<PreferenceVersion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => {
     api.preferenceHistory().then((r) => (r.data ? setItems(r.data) : setError(messageFor(r.code === "network" ? "network" : undefined))));
   }, []);
   const latest = lp.me?.latest_preference?.id;
-  async function adopt(v: PreferenceVersion) {
-    setBusy(v.id);
-    const result = await lp.actions.adoptPreference(v.id);
-    setBusy(null);
-    if (result.ok) onAdopted(result.preference);
-    else setError(messageFor(result.code));
-  }
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div ref={ref} className="parchment lp-sheet" role="dialog" aria-modal="true" aria-labelledby="history-title" onClick={(e) => e.stopPropagation()}>
         <button className="panel-close" aria-label="Close preference history" onClick={onClose}><PixelIcon name="close" /></button>
         <div className="eyebrow">ONLY YOU CAN SEE THIS</div>
         <h2 id="history-title">Past preferences</h2>
-        <p className="lp-muted">Reusing an older entry saves it as your newest choice. Past entries are never changed, and your current table keeps the preferences you joined with.</p>
+        <p className="lp-muted">Tap one to fill in your answers. Nothing is saved until you confirm.</p>
         {error && <p className="auth-error" role="alert">{error}</p>}
         {!items && !error && <p className="lp-muted">Opening the register…</p>}
         {items?.length === 0 && <p className="lp-muted">No saved preferences yet.</p>}
-        <ol className="lp-list">
-          {items?.map((v) => (
-            <li key={v.id}>
-              <time dateTime={v.created_at}>{dateFormat.format(new Date(v.created_at))}{v.id === latest ? " · Current" : ""}{v.adopted_from ? " · Reused" : ""}</time>
-              <PreferenceSummary v={v} />
-              {v.id !== latest && (
-                <button className="text-button" disabled={!!busy || !lp.online} onClick={() => void adopt(v)}>
-                  {busy === v.id ? "Saving…" : "Use these again"} <PixelIcon name="arrow" />
+        <ol className="lp-list history-pick-list">
+          {items?.map((v) => {
+            const when = dateFormat.format(new Date(v.created_at));
+            return (
+              <li key={v.id}>
+                <button type="button" className="history-pick" aria-label={`Fill in my preferences from ${when}`} onClick={() => onPick(v)}>
+                  <span className="history-pick-top">
+                    <time dateTime={v.created_at}>{when}</time>
+                    {v.id === latest && <span className="history-tag">Current</span>}
+                    {v.adopted_from && <span className="history-tag">Reused</span>}
+                  </span>
+                  <PreferenceSummary v={v} />
+                  <PixelIcon name="arrow" className="history-pick-arrow" />
                 </button>
-              )}
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ol>
       </div>
     </div>,
