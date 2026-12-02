@@ -78,6 +78,7 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const selfEnding = useRef(false);
+  const endingTarget = useRef<Membership | null>(null);
   const later = (action: () => void, ms: number) => { const t = setTimeout(action, ms); timers.current.push(t); return t; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -157,6 +158,15 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
       setScene("study");
     }
   }, [membership?.id, membership?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 2026-12-02 (uu-dev): there is no "No active seat right now" page any more. Without an active seat,
+  // the navigation and study screens go straight to the map (where that page's only button led).
+  // While a session's ending animation plays, the study screen stays up until "completed".
+  const studyMembership = membership?.status === "arrived" ? membership : ending ? endingTarget.current : null;
+  const seatless = (scene === "navigation" && !membership) || (scene === "study" && !studyMembership);
+  useEffect(() => {
+    if (seatless && !selfEnding.current) setScene("map");
+  }, [seatless]);
 
   // In-app study reminder every N mins (foreground). Lock-screen reminders come from Web Push.
   useEffect(() => {
@@ -251,6 +261,7 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
     if (!membership) return;
     const target = membership;
     selfEnding.current = true;
+    endingTarget.current = target;
     if (target.status === "arrived") setEnding(true);
     const outcome = await lp.actions.endStudy(target);
     if (outcome.status === "error") {
@@ -372,14 +383,12 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
             onBack={() => { setFloorState(membership.table?.floor ?? floor); setScene("map"); }}
             onArrive={() => void arrive()} onCancel={() => void endOrLeave("navigation")} />
         )}
-        {scene === "navigation" && !membership && <EmptyState onBack={() => setScene("map")} />}
         {scene === "matched" && membership && <MatchedScreen membership={membership} />}
-        {scene === "study" && membership?.status === "arrived" && (
-          <StudyRoom membership={membership} offset={lp.offset} now={now} online={lp.online} ending={ending}
-            onBrowse={() => { setFloorState(membership.table?.floor ?? floor); setScene("map"); }}
+        {scene === "study" && studyMembership && (
+          <StudyRoom membership={studyMembership} offset={lp.offset} now={now} online={lp.online} ending={ending}
+            onBrowse={() => { setFloorState(studyMembership.table?.floor ?? floor); setScene("map"); }}
             onEnd={() => void endOrLeave("study")} notice={<PushNudge lp={lp} />} />
         )}
-        {scene === "study" && membership?.status !== "arrived" && <EmptyState onBack={() => setScene("map")} />}
         {scene === "completed" && (
           <CompletedScreen record={lp.pendingEnd ? null : lp.lastRecord} pending={lp.pendingEnd}
             onBack={() => { setLit(false); setScene("lamp"); }} onEdit={() => editPreferences("lamp")} onLog={() => setPanel("log")} />
@@ -419,11 +428,6 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
       )}
     </main>
   );
-}
-
-function EmptyState({ onBack }: { onBack: () => void }) {
-  return <section className="auth-scene"><div className="parchment auth-card"><h2>No active seat right now.</h2>
-    <p>Pick a table on the map to begin.</p><button className="wood-button" onClick={onBack}>Back to map <PixelIcon name="arrow" /></button></div></section>;
 }
 
 function PreferenceForm({ preferences: p, setPreferences, onContinue, busy, error, onHistory, hasHistory }: {

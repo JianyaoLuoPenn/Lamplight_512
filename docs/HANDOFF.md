@@ -102,6 +102,12 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 演示数据（不在仓库里，作为文件给了用户，只在其个人测试项目 lsgcsaynbdcjmyllacvb 用）：`lamplight-demo-data.sql` 在 1F 放 17 个演示用户 / 9 张桌（以 Multiple 视角：5 张亮桌讨论程度 1–5、不同学院专业颜色；暗桌 = Just me 一张、坐满一张、两个 One 一张、一个 One 一张），`lamplight-demo-cleanup.sql` 清除。演示账号邮箱 `@demo.lamplight.invalid`、无密码；演示成员 status=arrived 不会自动离开；脚本可重复运行，已有人坐的桌跳过；清除时真人加入的桌保留。两个脚本在本地模拟库（Supabase 对象用桩）验证过。
 - 检查：真实代码渲染与用户确认的预览逐像素一致；单测 35/35。
 
+## 2k. uu-dev 分支：删除 “No active seat right now” 页面（2026-12-02，用户要求）
+
+- `src/App.tsx` 删除 `EmptyState` 组件。原来它在“导航页没有座位”或“学习页没有已到达的座位”时出现（例如 3 分钟占座过期、离开占座、结束学习的一瞬间），唯一按钮是 Back to map。现在这些情况直接回地图（新 effect：`seatless` 时 `setScene("map")`，自己正在结束时由原流程处理）；占座过期仍有原来的提示。
+- 结束学习时：新增 `endingTarget`，在 0.8 秒结束动画期间学习页继续显示刚结束的那次学习（`studyMembership`），之后照旧进入完成页，不再闪出空页面。
+- 检查：类型桩无新增错误，单测 35/35；App 级流程（过期、离开、结束）只做了代码走查，未在真实账号上跑。
+
 ## 3. 进行中 / 半完成
 
 - 无代码半成品。未在真机验证：Web Push 真实送达、主屏安装后的完整流程。
