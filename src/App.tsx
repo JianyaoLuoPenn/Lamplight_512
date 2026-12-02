@@ -22,7 +22,7 @@ import {
   AVAILABILITY_NOTICE, CROWDING_NOTICE, DISCLOSURE_NOTICE, SOLO_NOTICE, PARTNER_LABELS,
   completedIntervals, crowdingWarning, floorFreeSeats, formatCountdown, hasSoloMember, inAppReminderHour, lampColorFor, reminderMessage, reminderMinutes,
   messageFor, pendingEndAppliesTo, reservationRemainingMs, tableOccupancy, tableToPlace, versionToPreferences,
-  partnerPreferenceFromSize, tableAccess, type Membership, type PartnerPreference, type PreferenceVersion, type ServerTable,
+  partnerPreferenceFromSize, tableAccess, type Membership, type PreferenceVersion, type ServerTable,
 } from "./lib/rules";
 import "./v2.css";
 
@@ -599,17 +599,11 @@ function TableMarker({ place, selected = false, zoom = 1, onSelect }: {
   </div>, document.body)}</>;
 }
 
-const ACCESS_HINTS: Record<PartnerPreference, string> = {
-  solo: "Empty tables only.",
-  one: "Empty tables, or one person who also wants one study partner.",
-  multiple: "Empty tables, or groups where everyone wants multiple study partners.",
-};
-
-function MapAccessKey({ preference }: { preference: PartnerPreference }) {
+// 2026-12-02 (uu-dev): the "You chose …: Empty tables …" line under the legend was removed at the user's request.
+function MapAccessKey() {
   return <div className="map-access-key" role="note">
     <span className="key-item"><i className="key-swatch key-lit" aria-hidden="true" />Lit: open to you</span>
     <span className="key-item"><i className="key-swatch key-dark" aria-hidden="true" />Dark: full or not open</span>
-    <span className="key-rule">You chose “{PARTNER_LABELS[preference]}”: {ACCESS_HINTS[preference]}</span>
   </div>;
 }
 
@@ -665,7 +659,7 @@ function Discovery({ tables, loaded, preferences, floor, setFloor, membership, c
         <div><strong>Your lamp</strong><span>Shade: {preferences.major || SCHOOLS.find((s) => s.id === preferences.schoolGroupId)?.name || "Your school & major"}</span><span>Brightness: {MODES[preferences.studyModeLevel - 1]} · {preferences.studyModeLevel}/5</span></div>
         <p>Shade shows major. Brighter means more discussion.</p>
       </div>
-      <MapAccessKey preference={myPreference} />
+      <MapAccessKey />
       <FisherMap floor={floor} view={memory.view} onViewChange={(view) => onMemoryChange({ view })}>
         {places.map((place) => <TableMarker key={place.id} place={place} zoom={memory.view.zoom}
           selected={place.id === memory.selectedId} onSelect={(p) => { onMemoryChange({ selectedId: p.id }); setDetailsOpen(true); }} />)}

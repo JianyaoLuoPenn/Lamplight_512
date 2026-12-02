@@ -35,7 +35,6 @@
 .app.scene-map .discovery .your-map-lamp > p { display: none; }
 .app.scene-map .discovery .map-access-key { font-size: 13px; gap: 1px 12px; margin: 0 0 6px; }
 .app.scene-map .discovery .map-access-key .key-swatch { width: 18px; height: 13px; }
-.app.scene-map .discovery .map-access-key .key-rule { font-size: 12px; }
 
 @media (min-width: 601px) {
   .app.scene-map .discovery .edit-preferences { font-size: 16px; }
@@ -55,5 +54,4 @@
   .app.scene-map .discovery .your-map-lamp strong { font-size: 20px; }
   .app.scene-map .discovery .your-map-lamp span { font-size: 16px; }
   .app.scene-map .discovery .map-access-key { grid-column: 2; grid-row: 3; align-self: start; margin-top: 10px; font-size: 15px; }
-  .app.scene-map .discovery .map-access-key .key-rule { font-size: 14px; }
 }

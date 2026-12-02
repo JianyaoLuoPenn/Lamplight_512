@@ -396,3 +396,4 @@ service_role、数据库密码、SMTP 密钥、Web Push 私钥只能保存在服
 - 2026-12-02（uu-dev 分支，组员 csmasteruu 确认）：删除 “No active seat right now / Pick a table on the map to begin” 页面；没有座位时导航页和学习页直接回到地图。
 - 2026-12-02（uu-dev 分支，组员 csmasteruu 确认）：地图上一桌的灯，颜色和亮度都只跟开桌的人（原为颜色混合全桌每个人）；开桌的人离开后，灯交给下一个最早加入的人。点开桌子详情仍可看到每个人的专业。
 - 2026-12-02（uu-dev 分支，组员 csmasteruu 确认）：地图页回到前台偏好的按钮，图标由书本改为“前台馆员坐在前台后面”的像素小人（方案 B）。
+- 2026-12-02（uu-dev 分支，组员 csmasteruu 确认）：地图页删除图例下方 “You chose “…”: Empty tables …” 那行偏好说明，只保留 Lit / Dark 图例。

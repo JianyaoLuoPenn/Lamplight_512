@@ -44,7 +44,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 分支 `uu-dev` 从 origin/feature/multiplayer-pwa@9977ec9 创建（组员 csmasteruu 的个人分支）。未合并到 feature/multiplayer-pwa 或 main，未部署。
 - 删除地图上“同专业 / 空桌”的金色方框（v2.css 中 major-match / empty-highlight / table-unavailable 规则）。
 - 新规则 `src/lib/rules.ts` `tableAccess(table, 我的伙伴偏好)`：只看空位与伙伴偏好，不看专业、讨论程度。空桌对所有人开放、满桌对所有人关闭；Just me 只开放空桌；One study partner 另开放“只有 1 人且此人也选 One”的桌；Multiple 另开放“所有成员都选 Multiple”的桌。`tableToPlace` 新增必填 `myPreference`，返回 `openToMe` / `closedReason`；离线不会把桌子变暗（只禁用按钮）。
-- 地图（`src/App.tsx` TableMarker / Discovery / MapAccessKey，新文件 `src/map-access.css`，在 main.tsx 最后引入）：用户选定“夜间图书馆”风格——地图底图轻微压暗（brightness .87；2026-12-02 用户改回 B 原版 .74 / saturate .88，见 2j），开放桌 = 柔和暖色光晕 + 亮灯；不开放桌 = 柔和深色阴影 + 灰色熄灯（多段渐变 + 3px 模糊，边缘不生硬）。仍可点开暗桌看详情，详情里按钮显示 “Not open to you” 并说明原因。地图上方新增图例与当前偏好说明。
+- 地图（`src/App.tsx` TableMarker / Discovery / MapAccessKey，新文件 `src/map-access.css`，在 main.tsx 最后引入）：用户选定“夜间图书馆”风格——地图底图轻微压暗（brightness .87；2026-12-02 用户改回 B 原版 .74 / saturate .88，见 2j），开放桌 = 柔和暖色光晕 + 亮灯；不开放桌 = 柔和深色阴影 + 灰色熄灯（多段渐变 + 3px 模糊，边缘不生硬）。仍可点开暗桌看详情，详情里按钮显示 “Not open to you” 并说明原因。地图上方新增图例与当前偏好说明（偏好说明那一行已于 2026-12-02 按用户要求删除，见 2o）。
 - 灯亮度改为取最先开启该桌者（members[0]，服务端按 reserved_at 排序）的讨论程度，原为全桌平均（`src/data.ts` tableLampAppearance）。5 档：光晕大小/不透明度和灯的发光随档位递增；1 档仍保留彩色灯罩、亮灯条和暖色光晕，与暗桌明显区分。
 - Field guide 文案同步更新。
 - **服务端未改**：`claim_seat` 仍只校验物理空位，新规则目前只在前端执行（按钮禁用）。如需强制，需要新迁移 + 本地 `pnpm test:db` + 用户授权后再上云。
@@ -125,6 +125,12 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 原因（推断）：去掉 − / + 按钮后，手机上只能靠双指缩放；iPhone Safari 遇到双指手势会自己缩放整页，`touch-action: none` 挡不住。另外手指若落在桌子（按钮）上，原代码完全不记录这根手指，于是在桌子附近捏合也不生效。
 - `src/FisherMap.tsx`：在地图元素上加非被动的 `touchmove`（`preventDefault`）和 Safari 的 `gesturestart/gesturechange/gestureend`（`preventDefault`），挡住整页缩放/滚动，交给原来的指针逻辑缩放和拖动地图；点按（包括点桌子）不受影响。落在桌子上的手指现在也计入双指捏合，但单指从桌子开始拖动仍不平移（保持点桌子可用）；每次新手势开始（`isPrimary`）清空记录，避免残留手指。导航页用同一组件，同样生效。
 - 检查（Chrome 手机模拟 + CDP 触控）：空白处双指放大/缩小、一根手指在桌子上的双指放大、放大后单指拖动、点桌子选中、电脑滚轮缩放与鼠标拖动都正常；类型桩无新增错误；单测 35/35。**iPhone Safari 本身无法在这里模拟，需要真机确认。**
+
+## 2o. uu-dev 分支：删除图例下的偏好说明（2026-12-02，用户确认）
+
+- `src/App.tsx`：`MapAccessKey` 只保留 “Lit: open to you / Dark: full or not open” 图例，删掉下面那行 “You chose “…”: Empty tables …”（三种偏好的说明 `ACCESS_HINTS` 一起删除，组件不再接收 preference）。`src/map-access.css`、`src/map-page.css` 删掉对应的 `.key-rule` 样式。
+- 不变：点开暗桌时的 “Not open to you” 和原因、Field guide 说明。
+- 检查：8 种尺寸页面都不滚动，手机上地图因此变高（iPhone 13：531 → 562px）；类型桩无新增错误；单测 35/35。
 
 ## 3. 进行中 / 半完成
 
