@@ -44,14 +44,15 @@ test('table lamps merge identical normalized shades without inventing members', 
   assert.equal(data.tableLampAppearance({}), null);
 });
 
-test('mixed tables keep each distinct shade and a five-level combined brightness', () => {
+test('mixed tables keep each distinct shade; brightness follows the person who started the table', () => {
   const people = [
     {id:'a',schoolGroupId:'engineering',major:'Computer Science',studyModeLevel:1,social:false},
     {id:'b',schoolGroupId:'arts-sciences',major:'Biology',studyModeLevel:5,social:true},
   ];
   assert.deepEqual(data.tableLampAppearance({occupants:people}), {
-    colors:[data.academicLampColor('engineering','Computer Science'),data.academicLampColor('arts-sciences','Biology')],level:3,
+    colors:[data.academicLampColor('engineering','Computer Science'),data.academicLampColor('arts-sciences','Biology')],level:1,
   });
+  assert.equal(data.tableLampAppearance({occupants:[people[1],people[0]]})?.level,5,'first (earliest) member decides, not the average');
   for (let level=1;level<=5;level++) {
     assert.equal(data.tableLampAppearance({occupants:people.map(person=>({...person,studyModeLevel:level}))})?.level,level);
   }

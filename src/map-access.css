@@ -1,0 +1,74 @@
+/* ---------------------------------------------------------------------------
+   Lit vs. dark tables on the map (2026-12-02, uu-dev) — "night library" style
+   - The floor art is dimmed slightly, so open tables read as pools of lamplight.
+   - Lit  (.table-open):   open to you — soft warm light under the table.
+   - Dark (.table-closed): full, or not open to your partner preference — soft
+     shadow and a grey lamp switched off. You can still tap it to see details.
+   - Major and discussion level never change lit/dark.
+   - On lit tables, the light and the lamp's glow follow the discussion level of
+     the person who started the table (data-level 1 = quietest … 5 = most discussion).
+   Both pools use eased, many-stop gradients plus a small blur so edges fade out
+   smoothly instead of ending in a hard ring.
+   Loaded last (main.tsx) so it wins over the older map rules.
+   --------------------------------------------------------------------------- */
+
+.fisher-map-layer > img { filter: brightness(0.87) saturate(0.94); }
+
+.v2-table.map-place .table-pool {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--map-lamp-size, 32px) * 2.3);
+  height: calc(var(--map-lamp-size, 32px) * 1.95);
+  transform: translate(-50%, -50%) scale(var(--pool-scale, 1));
+  opacity: var(--pool-alpha, 0.85);
+  border-radius: 50%;
+  filter: blur(3px);
+  pointer-events: none;
+  z-index: -1;
+}
+.v2-table.map-place.table-open .table-pool {
+  background: radial-gradient(closest-side,
+    rgba(255, 236, 178, 0.95) 0%, rgba(255, 228, 160, 0.88) 14%, rgba(255, 216, 138, 0.72) 28%,
+    rgba(255, 204, 118, 0.52) 42%, rgba(255, 194, 104, 0.33) 56%, rgba(255, 186, 96, 0.18) 70%,
+    rgba(255, 180, 90, 0.07) 84%, rgba(255, 180, 90, 0) 100%);
+}
+.v2-table.map-place.table-closed .table-pool {
+  --pool-alpha: 1;
+  background: radial-gradient(closest-side,
+    rgba(12, 10, 14, 0.62) 0%, rgba(12, 10, 14, 0.59) 20%, rgba(12, 10, 14, 0.5) 36%,
+    rgba(12, 10, 14, 0.37) 52%, rgba(12, 10, 14, 0.22) 66%, rgba(12, 10, 14, 0.09) 80%,
+    rgba(12, 10, 14, 0.02) 92%, rgba(12, 10, 14, 0) 100%);
+}
+
+/* Dark tables: grey lamp, switched off, under a soft shadow. */
+.v2-table.map-place.table-closed .table-lamps {
+  filter: grayscale(0.9) brightness(0.66);
+  opacity: 0.62;
+}
+.v2-table.map-place.table-closed:hover .pixel-lamp { transform: none; }
+
+/* Lit tables with people: the light pool and the lamp's glow both grow with
+   discussion level. Level 1 still keeps its colour, lit bulb and a warm pool,
+   so it never looks like a dark table. Empty lit tables use the default pool. */
+.v2-table.map-place.table-open[data-level="1"] { --pool-scale: 0.72; --pool-alpha: 0.42; }
+.v2-table.map-place.table-open[data-level="2"] { --pool-scale: 0.85; --pool-alpha: 0.58; }
+.v2-table.map-place.table-open[data-level="3"] { --pool-scale: 1; --pool-alpha: 0.75; }
+.v2-table.map-place.table-open[data-level="4"] { --pool-scale: 1.18; --pool-alpha: 0.9; }
+.v2-table.map-place.table-open[data-level="5"] { --pool-scale: 1.38; --pool-alpha: 1; }
+.v2-table.map-place.table-open[data-level="1"] .table-lamps > .pixel-lamp { filter: brightness(0.82); }
+.v2-table.map-place.table-open[data-level="2"] .table-lamps > .pixel-lamp { filter: drop-shadow(0 0 3px rgba(255, 228, 160, 0.5)) brightness(0.92); }
+.v2-table.map-place.table-open[data-level="3"] .table-lamps > .pixel-lamp { filter: drop-shadow(0 0 6px rgba(255, 228, 160, 0.75)); }
+.v2-table.map-place.table-open[data-level="4"] .table-lamps > .pixel-lamp { filter: drop-shadow(0 0 9px rgba(255, 232, 170, 0.9)) brightness(1.1); }
+.v2-table.map-place.table-open[data-level="5"] .table-lamps > .pixel-lamp { filter: drop-shadow(0 0 3px #fff4cf) drop-shadow(0 0 14px rgba(255, 236, 180, 1)) brightness(1.22); }
+
+/* Legend above the map. */
+.map-access-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 10px; color: #e8d8b5; font-size: 16px; line-height: 1.25; }
+.map-access-key .key-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.map-access-key .key-swatch { display: inline-block; width: 24px; height: 18px; border-radius: 50%; }
+.map-access-key .key-lit { background: radial-gradient(closest-side, #ffecb2, #ffd88a 35%, rgba(255, 196, 104, 0.45) 65%, rgba(255, 186, 96, 0) 100%); }
+.map-access-key .key-dark { background: radial-gradient(closest-side, #6e6660, #4a4440 45%, rgba(74, 68, 64, 0.35) 78%, rgba(74, 68, 64, 0) 100%); box-shadow: inset 0 0 0 1px rgba(184, 188, 156, 0.35); }
+.map-access-key .key-rule { flex-basis: 100%; color: #b8bc9c; font-size: 15px; }
+
+/* Table details: why a dark table can't be joined. */
+.lp-closed-reason { margin: 4px 0; }

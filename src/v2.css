@@ -104,9 +104,6 @@
 .table-lamps{display:grid;grid-template-columns:repeat(var(--lamp-columns,2),minmax(0,1fr));place-items:center;gap:1px}
 .v2-table.map-place .table-lamps>.pixel-lamp{position:static;width:var(--map-lamp-size,18px);height:auto;filter:none}
 .v2-table.map-place .table-lamps .lamp-halo{display:block}
-.v2-table.map-place.major-match,.v2-table.map-place.empty-highlight{outline:1px solid #e0b865;outline-offset:4px;box-shadow:0 0 0 3px #c49a5240,inset 0 0 0 2px #c49a5226;background:#c49a521c}
-.v2-table.map-place.table-unavailable{cursor:not-allowed;outline:none;box-shadow:none;background:transparent}
-.v2-table.map-place.table-unavailable .table-lamps{filter:grayscale(.85);opacity:.48}
 .v2-table.map-place:focus-visible{outline:2px solid #f0c674;outline-offset:5px}
 .v2-table.map-place:hover,.v2-table.map-place:focus{z-index:6}
 .table-occupancy{top:calc(100% + 5px);font-size:11px;padding:2px 4px}

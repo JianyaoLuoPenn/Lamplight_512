@@ -168,6 +168,8 @@ export type Place = {
   schoolGroupId: string; major: string; currentCourse: string; studyModeLevel: number;
   groupId?: string; members?: number; capacity?: number; availableSeats?: number;
   affiliation?: string; isOwn?: boolean; joinable?: boolean; fullReason?: string;
+  /** Lit on the map: open to the viewer's partner preference (independent of being online). */
+  openToMe?: boolean; closedReason?: string;
   occupants?: {
     id: string; schoolGroupId: string; major: string; currentCourse?: string; studyModeLevel: number; social: boolean;
     nickname?: string; status?: "reserved" | "arrived"; partnerPreference?: "solo" | "one" | "multiple"; isMe?: boolean;
@@ -176,12 +178,13 @@ export type Place = {
 export function lampBrightness(level: number) {
   return [0.3, 0.46, 0.64, 0.82, 1][Math.max(0, Math.min(4, Math.round(level) - 1))];
 }
+/** Brightness follows the discussion level of the person who started the table (occupants are ordered by join time). */
 export function tableLampAppearance(place: Pick<Place, "occupants">) {
   const people = place.occupants ?? [];
   if (!people.length) return null;
   return {
     colors: [...new Set(people.map(person => academicLampColor(person.schoolGroupId, person.major) ?? "#3f6d50"))],
-    level: Math.round(people.reduce((sum, person) => sum + person.studyModeLevel, 0) / people.length),
+    level: Math.max(1, Math.min(5, Math.round(people[0].studyModeLevel))),
   };
 }
 

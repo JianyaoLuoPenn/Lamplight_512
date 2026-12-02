@@ -39,6 +39,17 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 推送调用方校验：新迁移 20261130000500_cron_secret_check.sql，Edge Function 用 `check_cron_secret` 对比 Vault 中的 lamplight_cron_secret（生产无需 CRON_SECRET 环境变量；本地仍可用 CRON_SECRET）。
 - 生产 VAPID 密钥已生成在 `supabase/.env.production`（gitignored，权限 600；VAPID_SUBJECT = https://lamplight-plum.vercel.app，不用个人邮箱）。公钥已给用户用于 Vercel。
 
+## 2c. uu-dev 分支：地图亮桌 / 暗桌（2026-12-02，用户确认的需求变更）
+
+- 分支 `uu-dev` 从 origin/feature/multiplayer-pwa@9977ec9 创建（组员 csmasteruu 的个人分支）。未合并到 feature/multiplayer-pwa 或 main，未部署。
+- 删除地图上“同专业 / 空桌”的金色方框（v2.css 中 major-match / empty-highlight / table-unavailable 规则）。
+- 新规则 `src/lib/rules.ts` `tableAccess(table, 我的伙伴偏好)`：只看空位与伙伴偏好，不看专业、讨论程度。空桌对所有人开放、满桌对所有人关闭；Just me 只开放空桌；One study partner 另开放“只有 1 人且此人也选 One”的桌；Multiple 另开放“所有成员都选 Multiple”的桌。`tableToPlace` 新增必填 `myPreference`，返回 `openToMe` / `closedReason`；离线不会把桌子变暗（只禁用按钮）。
+- 地图（`src/App.tsx` TableMarker / Discovery / MapAccessKey，新文件 `src/map-access.css`，在 main.tsx 最后引入）：用户选定“夜间图书馆”风格——地图底图轻微压暗（brightness .87），开放桌 = 柔和暖色光晕 + 亮灯；不开放桌 = 柔和深色阴影 + 灰色熄灯（多段渐变 + 3px 模糊，边缘不生硬）。仍可点开暗桌看详情，详情里按钮显示 “Not open to you” 并说明原因。地图上方新增图例与当前偏好说明。
+- 灯亮度改为取最先开启该桌者（members[0]，服务端按 reserved_at 排序）的讨论程度，原为全桌平均（`src/data.ts` tableLampAppearance）。5 档：光晕大小/不透明度和灯的发光随档位递增；1 档仍保留彩色灯罩、亮灯条和暖色光晕，与暗桌明显区分。
+- Field guide 文案同步更新。
+- **服务端未改**：`claim_seat` 仍只校验物理空位，新规则目前只在前端执行（按钮禁用）。如需强制，需要新迁移 + 本地 `pnpm test:db` + 用户授权后再上云。
+- 检查：`pnpm test` 等价命令 32/32 通过（tests/rules.test.ts 新增 6 条规则用例并替换原 “Just me does not make a table unjoinable”；study-modes 灯亮度用例改为“首位成员决定”）。本环境没有 node_modules，未跑完整 `pnpm typecheck` / `pnpm build`；用 React 类型桩对 App.tsx / rules.ts / data.ts 做了前后对比，无新增类型错误。用模拟数据在无头 Chrome 渲染了 1F 地图（三种偏好 + 五档亮度 + 详情弹窗）检查明暗对比。未在真机 / 真实后端验证。
+
 ## 3. 进行中 / 半完成
 
 - 无代码半成品。未在真机验证：Web Push 真实送达、主屏安装后的完整流程。

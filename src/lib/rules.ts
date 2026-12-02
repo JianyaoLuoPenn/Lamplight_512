@@ -112,7 +112,7 @@ export const DISCLOSURE_NOTICE = "When you join, your nickname and this session�
 // ---------------------------------------------------------------------------
 // Partner preference
 // ---------------------------------------------------------------------------
-/** Soft preference only. "multiple" is never a hard cap (six-seat tables stay fully usable). */
+/** Headcount behind each preference, used for the crowding notice; which tables are open is decided by tableAccess. "multiple" is never a hard cap (six-seat tables stay fully usable). */
 export function partnerLimit(preference: PartnerPreference): number {
   return preference === "solo" ? 1 : preference === "one" ? 2 : Number.POSITIVE_INFINITY;
 }
@@ -196,14 +196,45 @@ export function hasSoloMember(members: Pick<PublicMember, "partner_preference" |
   return members.some((m) => !m.is_me && m.partner_preference === "solo");
 }
 
-export function tableToPlace(table: ServerTable, opts: { canAct: boolean; ownTableId: string | null }): Place {
+// ---------------------------------------------------------------------------
+// Which tables are open to me (2026-12-02, uu-dev)
+// ---------------------------------------------------------------------------
+export type TableAccess = { open: boolean; reason: string | null };
+
+/**
+ * Whether a table is open to someone with partner preference `mine`.
+ * Only free seats and partner preferences decide this — never major or discussion level.
+ * - Empty tables are open to everyone; full tables are closed to everyone.
+ * - Just me: only empty tables.
+ * - One study partner: also a table with exactly one person who also wants one study partner.
+ * - Multiple study partners: also tables where everyone wants multiple study partners.
+ */
+export function tableAccess(table: Pick<ServerTable, "capacity" | "members">, mine: PartnerPreference): TableAccess {
+  const { occupied, free } = tableOccupancy(table);
+  const open: TableAccess = { open: true, reason: null };
+  const closed = (reason: string): TableAccess => ({ open: false, reason });
+  if (free === 0) return closed("No seats available");
+  if (occupied === 0) return open;
+  if (mine === "solo") return closed("You chose “Just me”, so only empty tables are open to you.");
+  if (mine === "one") {
+    if (occupied > 1) return closed("This table already has 2 or more people. You chose one study partner.");
+    const other = table.members[0].partner_preference;
+    return other === "one" ? open : closed(`This person chose “${PARTNER_LABELS[other]}”.`);
+  }
+  const other = table.members.find((m) => m.partner_preference !== "multiple");
+  return other ? closed(`Someone here chose “${PARTNER_LABELS[other.partner_preference]}”.`) : open;
+}
+
+export function tableToPlace(table: ServerTable, opts: { canAct: boolean; ownTableId: string | null; myPreference: PartnerPreference }): Place {
   const { occupied, free, capacity } = tableOccupancy(table);
   const isOwn = opts.ownTableId === table.id;
+  // Members arrive ordered by join time, so the first one started this group.
   const first = table.members[0];
-  const joinable = opts.canAct && !isOwn && free > 0;
+  const access: TableAccess = isOwn ? { open: true, reason: null } : tableAccess(table, opts.myPreference);
+  const joinable = opts.canAct && !isOwn && access.open;
   return {
     id: table.id,
-    kind: occupied > 0 ? (free > 0 || isOwn ? "partner" : "unavailable") : "seat",
+    kind: occupied > 0 ? (access.open ? "partner" : "unavailable") : "seat",
     x: Number(table.x),
     y: Number(table.y),
     mode: (first?.study_mode_level ?? 3) - 1,
@@ -222,6 +253,8 @@ export function tableToPlace(table: ServerTable, opts: { canAct: boolean; ownTab
     availableSeats: free,
     isOwn,
     joinable,
+    openToMe: access.open,
+    closedReason: access.reason ?? undefined,
     fullReason: free === 0 && !isOwn ? "No seats available" : undefined,
     occupants: table.members.map((m) => ({
       id: m.member_id,

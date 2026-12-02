@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Coffee, Lamp, PixelIcon, PixelScene, StudyTable } from "./PixelArt";
 import {
   MODE_DESCRIPTIONS, MODES, SCHOOLS, FLOORS, LIBRARIES, schoolForMajor, academicLampColor,
-  tableMatchesMajor, lampBrightness, tableLampAppearance, matchReason, type Place, type Preferences,
+  lampBrightness, tableLampAppearance, matchReason, type Place, type Preferences,
 } from "./data";
 import { defaultPreferences, type Scene } from "./session";
 import { CompletedScreen, MatchedScreen, SessionConfirmation, StudyClock, StudyRoom } from "./StudyScreens";
@@ -21,7 +21,7 @@ import {
   AVAILABILITY_NOTICE, CROWDING_NOTICE, DISCLOSURE_NOTICE, SOLO_NOTICE, PARTNER_LABELS,
   completedIntervals, crowdingWarning, floorFreeSeats, formatCountdown, hasSoloMember, inAppReminderHour, lampColorFor, reminderMessage, reminderMinutes,
   messageFor, pendingEndAppliesTo, reservationRemainingMs, tableOccupancy, tableToPlace, versionToPreferences,
-  type Membership, type ServerTable,
+  partnerPreferenceFromSize, tableAccess, type Membership, type PartnerPreference, type ServerTable,
 } from "./lib/rules";
 import "./v2.css";
 
@@ -395,14 +395,14 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
             <div className="eyebrow">A NOTE BETWEEN THE PAGES</div>
             <h2 id="guide-title">Welcome to your field guide.</h2>
             <p>Lamplight helps you find compatible study company at Fisher Fine Arts Library. Follow the light, at your own pace.</p>
-            <div className="guide-row"><Lamp /><div><strong>A lit lamp marks a study group.</strong>
-              <p>Join any table with a free physical seat — no approval needed. Tap a table to see each person’s lamp, nickname and preferences for this session before you join.</p></div></div>
+            <div className="guide-row"><Lamp /><div><strong>Lit tables are open to you.</strong>
+              <p>Dark tables are full or don’t match your partner preference — you can still tap them to look. Joining needs no approval. Tap a table to see each person’s lamp, nickname and preferences for this session before you join.</p></div></div>
             <div className="guide-row"><StudyTable /><div><strong>An empty table has no lamp.</strong>
-              <p>Start a group there. Others may join the remaining seats, even if you prefer to study alone — and sharing a table never means you’ve agreed to chat.</p></div></div>
+              <p>Start a group there. Who can join you follows your partner preference: nobody if you chose Just me, one person who also wants one study partner, or others who want multiple study partners. Sharing a table never means you’ve agreed to chat.</p></div></div>
             <div className="guide-row"><PixelIcon name="spark" /><div><strong>Three minutes to sit down.</strong>
               <p>Joining holds a seat for 3 minutes. Tap “I’ve arrived” at the table to start your timer, or the seat is released.</p></div></div>
             <div className="guide-row"><PixelIcon name="leaf" /><div><strong>Quiet comes first.</strong>
-              <p>Dimmer lamps mean quieter study; brighter lamps mean more discussion. Match labels are only suggestions.</p></div></div>
+              <p>Dimmer lamps mean quieter study; brighter lamps mean more discussion. A group’s lamp follows the person who started the table. Match labels are only suggestions.</p></div></div>
             <p className="prototype-note">{AVAILABILITY_NOTICE} Lamplight does not detect seats or people. Floor artwork is illustrative. A Lamplight account is not Penn identity verification.</p>
             <Button onClick={() => setGuide(false)}>Back to the library <PixelIcon name="arrow" /></Button>
           </section>
@@ -520,16 +520,20 @@ function PullChain({ onPull, disabled }: { onPull: () => void; disabled: boolean
   );
 }
 
-function TableLamps({ place }: { place: Place }) {
+function TableLamps({ place, on = true }: { place: Place; on?: boolean }) {
   const appearance = tableLampAppearance(place);
   return <span className="table-lamps" aria-hidden="true">
-    {appearance && <Lamp color={appearance.colors[0]} colors={appearance.colors} quietness={appearance.level} />}
+    {appearance && <Lamp on={on} color={appearance.colors[0]} colors={appearance.colors} quietness={appearance.level} />}
   </span>;
 }
 
-/** Map marker: overview only (lamp, occupancy). Personal details live in the table dialog. */
-function TableMarker({ place, compatible = false, selected = false, zoom = 1, onSelect }: {
-  place: Place; compatible?: boolean; selected?: boolean; zoom?: number; onSelect?: (place: Place) => void;
+/**
+ * Map marker: overview only (lamp, occupancy). Personal details live in the table dialog.
+ * Lit = open to you (free seats + partner preferences); dark = full or not open to you.
+ * Lamp brightness = discussion level of the person who started the table.
+ */
+function TableMarker({ place, selected = false, zoom = 1, onSelect }: {
+  place: Place; selected?: boolean; zoom?: number; onSelect?: (place: Place) => void;
 }) {
   const tooltipId = useId();
   const [preview, setPreview] = useState<{ left: number; top: number } | null>(null);
@@ -542,28 +546,47 @@ function TableMarker({ place, compatible = false, selected = false, zoom = 1, on
   const school = SCHOOLS.find((s) => s.id === place.schoolGroupId);
   const lampColor = academicLampColor(place.schoolGroupId, place.major);
   const full = occupied && place.availableSeats === 0 && !place.isOwn;
+  const open = !!place.isOwn || place.openToMe !== false;
+  const level = tableLampAppearance(place)?.level;
   function showPreview(element: HTMLButtonElement) {
     keepPreview();
     const rect = element.getBoundingClientRect();
-    setPreview({ left: Math.max(8, Math.min(window.innerWidth - 248, rect.left + rect.width / 2 - 120)), top: Math.max(8, Math.min(window.innerHeight - 140, rect.bottom + 12)) });
+    setPreview({ left: Math.max(8, Math.min(window.innerWidth - 248, rect.left + rect.width / 2 - 120)), top: Math.max(8, Math.min(window.innerHeight - 160, rect.bottom + 12)) });
   }
-  return <><button className={`map-place v2-table ${occupied ? "partner" : "seat"} ${compatible && !full ? "major-match" : ""} ${!occupied ? "empty-highlight" : ""} ${full ? "table-unavailable" : ""} ${place.isOwn ? "own-table" : ""} ${selected ? "selected" : ""}`}
-    data-table-id={place.id} data-full={full}
+  const status = place.isOwn ? "your table" : open ? "open to you" : `not open to you: ${place.closedReason ?? "No seats available"}`;
+  return <><button className={`map-place v2-table ${occupied ? "partner" : "seat"} ${open ? "table-open" : "table-closed"} ${place.isOwn ? "own-table" : ""} ${selected ? "selected" : ""}`}
+    data-table-id={place.id} data-full={full} data-open={open} data-level={level}
     aria-describedby={preview ? tooltipId : undefined}
     onPointerEnter={(event) => { if (event.pointerType !== "touch") showPreview(event.currentTarget); }} onPointerLeave={closePreview}
     onFocus={(event) => showPreview(event.currentTarget)} onBlur={() => setPreview(null)}
     onKeyDown={(event) => { if (event.key === "Escape") setPreview(null); }}
     onClick={() => { setPreview(null); onSelect?.(place); }}
     style={{ left: `${place.x}%`, top: `${place.y}%`, "--school-color": lampColor ?? school?.color, "--map-lamp-size": `${Math.min(56, 30 + zoom * 2)}px` } as CSSProperties}
-    aria-label={`${occupied ? "Study group" : "Empty table"}, ${place.area}, ${place.members ?? 0} of ${place.capacity ?? 4} seats taken${full ? ", full" : ""}${place.isOwn ? ", your table" : ""}${compatible && !full ? ", same major" : ""}`}>
-    <TableLamps place={place} />
+    aria-label={`${occupied ? "Study group" : "Empty table"}, ${place.area}, ${place.members ?? 0} of ${place.capacity ?? 4} seats taken, ${status}`}>
+    <span className="table-pool" aria-hidden="true" />
+    <TableLamps place={place} on={open} />
     {zoom >= 4 && <span className="table-occupancy">{place.members ?? 0}/{place.capacity ?? 4}{full ? " · FULL" : ""}</span>}
     {(selected || place.isOwn) && <span className="selection-arrow">▼</span>}
   </button>{preview && createPortal(<div className="lamp-table-preview" role="tooltip" id={tooltipId} onPointerEnter={keepPreview} onPointerLeave={closePreview} style={{ ...preview, maxHeight: `calc(100dvh - ${preview.top + 8}px)` }}>
-    <div className="preview-heading"><strong>{place.area}</strong><span>{place.isOwn ? "Your table" : full ? "Full" : occupied ? "Open table" : "Empty table"}</span></div>
+    <div className="preview-heading"><strong>{place.area}</strong><span>{place.isOwn ? "Your table" : full ? "Full" : !open ? "Not open to you" : occupied ? "Open to you" : "Empty table"}</span></div>
     <p>{place.members ?? 0}/{place.capacity ?? 4} seats taken · {place.availableSeats ?? 0} free</p>
-    <small className="preview-key">Tap for details · Shade = major · Dimmer = quieter</small>
+    {!open && !full && place.closedReason && <p>{place.closedReason}</p>}
+    <small className="preview-key">Tap for details · Lit = open to you · Dark = full or not open · Brighter lamp = more discussion</small>
   </div>, document.body)}</>;
+}
+
+const ACCESS_HINTS: Record<PartnerPreference, string> = {
+  solo: "Empty tables only.",
+  one: "Empty tables, or one person who also wants one study partner.",
+  multiple: "Empty tables, or groups where everyone wants multiple study partners.",
+};
+
+function MapAccessKey({ preference }: { preference: PartnerPreference }) {
+  return <div className="map-access-key" role="note">
+    <span className="key-item"><i className="key-swatch key-lit" aria-hidden="true" />Lit: open to you</span>
+    <span className="key-item"><i className="key-swatch key-dark" aria-hidden="true" />Dark: full or not open</span>
+    <span className="key-rule">You chose “{PARTNER_LABELS[preference]}”: {ACCESS_HINTS[preference]}</span>
+  </div>;
 }
 
 type MapMemory = { view: MapView; selectedId: string | null };
@@ -579,7 +602,8 @@ function Discovery({ tables, loaded, preferences, floor, setFloor, membership, c
   const [swapTarget, setSwapTarget] = useState<ServerTable | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const floorTables = useMemo(() => tables.filter((t) => t.floor === floor), [tables, floor]);
-  const places = useMemo(() => floorTables.map((t) => tableToPlace(t, { canAct, ownTableId: membership?.table_id ?? null })), [floorTables, canAct, membership?.table_id]);
+  const myPreference = partnerPreferenceFromSize(preferences.maxGroupSize);
+  const places = useMemo(() => floorTables.map((t) => tableToPlace(t, { canAct, ownTableId: membership?.table_id ?? null, myPreference })), [floorTables, canAct, membership?.table_id, myPreference]);
   const selected = floorTables.find((t) => t.id === memory.selectedId);
   useEffect(() => {
     if (!detailsOpen) return;
@@ -617,8 +641,9 @@ function Discovery({ tables, loaded, preferences, floor, setFloor, membership, c
         <div><strong>Your lamp</strong><span>Shade: {preferences.major || SCHOOLS.find((s) => s.id === preferences.schoolGroupId)?.name || "Your school & major"}</span><span>Brightness: {MODES[preferences.studyModeLevel - 1]} · {preferences.studyModeLevel}/5</span></div>
         <p>Shade shows major. Brighter means more discussion.</p>
       </div>
+      <MapAccessKey preference={myPreference} />
       <FisherMap floor={floor} view={memory.view} onViewChange={(view) => onMemoryChange({ view })}>
-        {places.map((place) => <TableMarker key={place.id} place={place} zoom={memory.view.zoom} compatible={tableMatchesMajor(place, preferences)}
+        {places.map((place) => <TableMarker key={place.id} place={place} zoom={memory.view.zoom}
           selected={place.id === memory.selectedId} onSelect={(p) => { onMemoryChange({ selectedId: p.id }); setDetailsOpen(true); }} />)}
       </FisherMap>
       {!loaded && <p className="lp-muted-dark" role="status">Opening the map…</p>}
@@ -655,6 +680,8 @@ function TableDetails({ table, preferences, membership, canAct, busy, onClose, o
   const solo = hasSoloMember(table.members);
   const avgLevel = others.length ? Math.round(others.reduce((s, m) => s + m.study_mode_level, 0) / others.length) : null;
   const full = free === 0 && !own;
+  const access = own ? { open: true, reason: null } : tableAccess(table, partnerPreferenceFromSize(preferences.maxGroupSize));
+  const closed = !access.open && !full;
   return <>
     <button className="text-button back-to-map" onClick={onClose}>← BACK TO MAP</button>
     <div className="eyebrow">{occupied ? "ONE TABLE. A SHARED CHAPTER." : "A CORNER TO CALL YOUR OWN"}</div>
@@ -679,16 +706,17 @@ function TableDetails({ table, preferences, membership, canAct, busy, onClose, o
       </li>)}
     </ul>}
     {avgLevel !== null && !own && <div className={`compatibility-label ${Math.abs(avgLevel - preferences.studyModeLevel) <= 1 ? "match" : "different"}`}>{matchReason(preferences.studyModeLevel, avgLevel)}</div>}
-    {avgLevel !== null && !own && <p className="match-explanation">Match labels are a suggestion only; anyone may join a table with a free seat.</p>}
+    {avgLevel !== null && !own && <p className="match-explanation">Match labels are a suggestion only. Whether you can join depends on free seats and partner preferences.</p>}
+    {closed && <p className="lp-notice lp-closed-reason" role="status">Not open to you. {access.reason}</p>}
     {crowded && <p className="lp-notice">{CROWDING_NOTICE}</p>}
     {solo && !own && <p className="lp-notice">{SOLO_NOTICE}</p>}
     <p className="lp-fineprint">{AVAILABILITY_NOTICE}</p>
     {own ? <Button onClick={onReturn}>{membership?.status === "arrived" ? "Return to your study session" : "Return to your table"} <PixelIcon name="arrow" /></Button>
       : <>
-        {!full && <p className="lp-fineprint lp-disclosure">{DISCLOSURE_NOTICE}</p>}
+        {access.open && <p className="lp-fineprint lp-disclosure">{DISCLOSURE_NOTICE}</p>}
         {!canAct && <p className="lp-notice">{messageFor("offline")}</p>}
-        {membership ? <Button disabled={full || !canAct || busy} onClick={() => onSwap(table)}>{full ? "No seats free" : "Move to this table"} <PixelIcon name="arrow" /></Button>
-          : <Button disabled={full || !canAct || busy} onClick={() => onClaim(table)}>{full ? "No seats free" : occupied ? "Join this table" : "Start a table here"} <PixelIcon name="arrow" /></Button>}
+        {membership ? <Button disabled={!access.open || !canAct || busy} onClick={() => onSwap(table)}>{full ? "No seats free" : closed ? "Not open to you" : "Move to this table"} <PixelIcon name="arrow" /></Button>
+          : <Button disabled={!access.open || !canAct || busy} onClick={() => onClaim(table)}>{full ? "No seats free" : closed ? "Not open to you" : occupied ? "Join this table" : "Start a table here"} <PixelIcon name="arrow" /></Button>}
       </>}
     <button className="text-button browse-tables" onClick={onClose}>BROWSE OTHER TABLES</button>
   </>;
@@ -702,7 +730,7 @@ function Navigation({ membership, tables, remainingMs, canAct, busy, onBack, onA
   const [cancelOpen, setCancelOpen] = useState(false);
   const table = membership.table;
   const floor = table?.floor ?? 1;
-  const places = tables.filter((t) => t.floor === floor).map((t) => tableToPlace(t, { canAct, ownTableId: membership.table_id }));
+  const places = tables.filter((t) => t.floor === floor).map((t) => tableToPlace(t, { canAct, ownTableId: membership.table_id, myPreference: membership.snapshot.partner_preference }));
   const lampColor = academicLampColor(membership.snapshot.school_group_id, membership.snapshot.major);
   return <section className="navigation">
     <div className="scene-heading"><h1>Your table, in view.</h1><p>{table?.area} · {floorLabel(floor)}</p></div>

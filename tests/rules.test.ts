@@ -53,16 +53,60 @@ test("partner preference keeps its three meanings and is never a hard cap", () =
   for (const p of ["solo", "one", "multiple"] as const) assert.equal(rules.partnerPreferenceFromSize(rules.sizeFromPartnerPreference(p)), p);
 });
 
-test("Just me does not make a table unjoinable; only physical seats do", () => {
-  const solo = table([member({ partner_preference: "solo" })]);
-  const place = rules.tableToPlace(solo, { canAct: true, ownTableId: null });
-  assert.equal(place.joinable, true);
-  assert.equal(place.availableSeats, 3);
-  assert.equal(rules.hasSoloMember(solo.members), true);
-  const full = rules.tableToPlace(table([member(), member(), member(), member()]), { canAct: true, ownTableId: null });
-  assert.equal(full.joinable, false); assert.equal(full.fullReason, "No seats available");
-  const six = rules.tableToPlace(table([1, 2, 3, 4, 5].map(() => member()), 6), { canAct: true, ownTableId: null });
+const opts = (myPreference: rules.PartnerPreference = "multiple") => ({ canAct: true, ownTableId: null, myPreference });
+
+test("empty tables are open to every partner preference; full tables to none", () => {
+  for (const mine of ["solo", "one", "multiple"] as const) {
+    assert.deepEqual(rules.tableAccess(table([]), mine), { open: true, reason: null }, mine);
+    const full = rules.tableAccess(table([member(), member(), member(), member()]), mine);
+    assert.equal(full.open, false); assert.equal(full.reason, "No seats available");
+  }
+  const full = rules.tableToPlace(table([member(), member(), member(), member()]), opts());
+  assert.equal(full.joinable, false); assert.equal(full.openToMe, false); assert.equal(full.fullReason, "No seats available");
+  const six = rules.tableToPlace(table([1, 2, 3, 4, 5].map(() => member()), 6), opts());
   assert.equal(six.joinable, true, "five people at a six-seat table still leaves a seat");
+});
+
+test("Just me: only empty tables are open", () => {
+  for (const other of ["solo", "one", "multiple"] as const) {
+    const access = rules.tableAccess(table([member({ partner_preference: other })]), "solo");
+    assert.equal(access.open, false, other); assert.match(access.reason!, /Just me/);
+  }
+  assert.equal(rules.tableAccess(table([member(), member()]), "solo").open, false);
+});
+
+test("One study partner: empty tables, or exactly one person who also wants one partner", () => {
+  assert.equal(rules.tableAccess(table([member({ partner_preference: "one" })]), "one").open, true);
+  assert.equal(rules.tableAccess(table([member({ partner_preference: "one", status: "reserved" })]), "one").open, true, "on-the-way members count");
+  const soloOther = rules.tableAccess(table([member({ partner_preference: "solo" })]), "one");
+  assert.equal(soloOther.open, false); assert.match(soloOther.reason!, /Just me/);
+  assert.equal(rules.tableAccess(table([member({ partner_preference: "multiple" })]), "one").open, false);
+  const pair = rules.tableAccess(table([member({ partner_preference: "one" }), member({ partner_preference: "one" })]), "one");
+  assert.equal(pair.open, false); assert.match(pair.reason!, /2 or more/);
+});
+
+test("Multiple study partners: empty tables, or groups where everyone wants multiple partners", () => {
+  assert.equal(rules.tableAccess(table([member({ partner_preference: "multiple" })]), "multiple").open, true);
+  assert.equal(rules.tableAccess(table([member(), member(), member()]), "multiple").open, true);
+  assert.equal(rules.tableAccess(table([member({ partner_preference: "one" })]), "multiple").open, false);
+  assert.equal(rules.tableAccess(table([member({ partner_preference: "solo" })]), "multiple").open, false);
+  const mixed = rules.tableAccess(table([member(), member({ partner_preference: "one" })]), "multiple");
+  assert.equal(mixed.open, false); assert.match(mixed.reason!, /One study partner/);
+});
+
+test("major and discussion level never open or close a table", () => {
+  const base = table([member({ partner_preference: "multiple" })]);
+  const different = table([member({ partner_preference: "multiple", study_mode_level: 5, school_group_id: "law", major: "Law" })]);
+  for (const mine of ["solo", "one", "multiple"] as const) assert.deepEqual(rules.tableAccess(base, mine), rules.tableAccess(different, mine));
+  assert.equal(rules.hasSoloMember(table([member({ partner_preference: "solo" })]).members), true);
+});
+
+test("being offline disables the join button but does not darken an open table", () => {
+  const t = table([member()]);
+  const offline = rules.tableToPlace(t, { ...opts(), canAct: false });
+  assert.equal(offline.joinable, false); assert.equal(offline.openToMe, true);
+  const own = rules.tableToPlace(table([member({ partner_preference: "solo", is_me: true })]), { ...opts("solo"), ownTableId: t.id });
+  assert.equal(own.openToMe, true, "your own table stays lit"); assert.equal(own.joinable, false);
 });
 
 test("reserved (on the way) members hold a seat", () => {
@@ -82,15 +126,15 @@ test("crowding notice is per person and non-blocking", () => {
 });
 
 test("every member keeps an individual lamp on the details list", () => {
-  const place = rules.tableToPlace(table([member({ school_group_id: "law", major: "" }), member({ school_group_id: "business", major: "Finance" })]), { canAct: true, ownTableId: null });
+  const place = rules.tableToPlace(table([member({ school_group_id: "law", major: "" }), member({ school_group_id: "business", major: "Finance" })]), opts());
   assert.equal(place.occupants!.length, 2);
   assert.notEqual(data.academicLampColor(place.occupants![0].schoolGroupId, place.occupants![0].major), data.academicLampColor(place.occupants![1].schoolGroupId, place.occupants![1].major));
 });
 
 test("offline or own table disables joining in the UI (server still decides)", () => {
   const t = table([member()]);
-  assert.equal(rules.tableToPlace(t, { canAct: false, ownTableId: null }).joinable, false);
-  assert.equal(rules.tableToPlace(t, { canAct: true, ownTableId: t.id }).joinable, false);
+  assert.equal(rules.tableToPlace(t, { ...opts(), canAct: false }).joinable, false);
+  assert.equal(rules.tableToPlace(t, { ...opts(), ownTableId: t.id }).joinable, false);
 });
 
 test("preferences round-trip to the stored payload with the existing color and brightness rules", () => {
