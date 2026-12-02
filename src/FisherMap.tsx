@@ -11,7 +11,9 @@ export function FisherMap({ floor, view, onViewChange, children }: Props) {
   const asset = getFisherFloor(floor);
   const container = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  // onControl: the finger landed on a table or other control. It still counts for a two-finger pinch,
+  // but on its own it never pans, so tapping a table keeps working.
+  const pointers = useRef(new Map<number, { x: number; y: number; onControl: boolean }>());
   const latest = useRef(view);
   latest.current = view;
   // 2026-12-02 (uu-dev): at 100% the whole floor plan is stretched to fill the camera — never cropped.
@@ -57,19 +59,40 @@ export function FisherMap({ floor, view, onViewChange, children }: Props) {
       const rect = el.getBoundingClientRect();
       zoomAt(latest.current.zoom * Math.exp(-event.deltaY * .002), event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2);
     };
+    // 2026-12-02 (uu-dev): iPhone Safari zooms the whole page on a two-finger pinch unless the page
+    // stops it, even with touch-action: none. Over the map, block the page's own pinch and scroll so
+    // the pointer handlers below zoom and pan the map. Taps (and so table taps) are unaffected.
+    const touchMove = (event: TouchEvent) => { if (event.cancelable) event.preventDefault(); };
+    const gesture = (event: Event) => event.preventDefault();
     el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
+    el.addEventListener('touchmove', touchMove, { passive: false });
+    el.addEventListener('gesturestart', gesture);
+    el.addEventListener('gesturechange', gesture);
+    el.addEventListener('gestureend', gesture);
+    return () => {
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('touchmove', touchMove);
+      el.removeEventListener('gesturestart', gesture);
+      el.removeEventListener('gesturechange', gesture);
+      el.removeEventListener('gestureend', gesture);
+    };
   }, [zoomAt]);
   const start = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button,a,input,select,textarea,[data-map-interactive]')) return;
+    if (event.button !== 0) return;
+    // A new gesture starts clean, so a finger whose "up" was never seen can't linger as a ghost.
+    if (event.isPrimary) pointers.current.clear();
+    // A finger on a table still joins a pinch (it used to be ignored, so pinching over tables failed).
+    const onControl = !!(event.target as HTMLElement).closest('button,a,input,select,textarea,[data-map-interactive]');
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY, onControl });
+    if (onControl) return;
     event.currentTarget.focus({ preventScroll: true });
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const move = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!pointers.current.has(event.pointerId)) return;
     const before = [...pointers.current.values()];
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const own = pointers.current.get(event.pointerId)!;
+    pointers.current.set(event.pointerId, { ...own, x: event.clientX, y: event.clientY });
     const after = [...pointers.current.values()];
     const v = latest.current;
     if (before.length >= 2) {
@@ -79,7 +102,7 @@ export function FisherMap({ floor, view, onViewChange, children }: Props) {
       const zoom = limit(v.zoom * distance(after) / Math.max(1, distance(before)), 1, MAX_ZOOM);
       const localX = a.x - rect.left - rect.width / 2, localY = a.y - rect.top - rect.height / 2;
       update({ zoom, x: v.x + localX / base.width * (1 / v.zoom - 1 / zoom) * 100 - (b.x - a.x) / (base.width * zoom) * 100, y: v.y + localY / base.height * (1 / v.zoom - 1 / zoom) * 100 - (b.y - a.y) / (base.height * zoom) * 100 });
-    } else {
+    } else if (!own.onControl) {
       update({ ...v, x: v.x - (after[0].x - before[0].x) / (base.width * v.zoom) * 100, y: v.y - (after[0].y - before[0].y) / (base.height * v.zoom) * 100 });
     }
   };

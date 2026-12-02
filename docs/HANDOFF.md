@@ -120,6 +120,12 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - `src/App.tsx` 地图页 `.edit-preferences` 按钮由书本图标改为 `frontDesk`；文字（电脑上 “Your preferences ↗”、读屏 “Your preferences”）不变。Field guide、Past preferences 的书本图标不变。
 - 检查：真实代码渲染的按钮与用户确认的预览逐像素一致（手机、电脑）；单测 35/35；类型桩无新增错误。
 
+## 2n. uu-dev 分支：修复手机上双指缩放地图（2026-12-02，用户反馈 iPhone 上不能缩放）
+
+- 原因（推断）：去掉 − / + 按钮后，手机上只能靠双指缩放；iPhone Safari 遇到双指手势会自己缩放整页，`touch-action: none` 挡不住。另外手指若落在桌子（按钮）上，原代码完全不记录这根手指，于是在桌子附近捏合也不生效。
+- `src/FisherMap.tsx`：在地图元素上加非被动的 `touchmove`（`preventDefault`）和 Safari 的 `gesturestart/gesturechange/gestureend`（`preventDefault`），挡住整页缩放/滚动，交给原来的指针逻辑缩放和拖动地图；点按（包括点桌子）不受影响。落在桌子上的手指现在也计入双指捏合，但单指从桌子开始拖动仍不平移（保持点桌子可用）；每次新手势开始（`isPrimary`）清空记录，避免残留手指。导航页用同一组件，同样生效。
+- 检查（Chrome 手机模拟 + CDP 触控）：空白处双指放大/缩小、一根手指在桌子上的双指放大、放大后单指拖动、点桌子选中、电脑滚轮缩放与鼠标拖动都正常；类型桩无新增错误；单测 35/35。**iPhone Safari 本身无法在这里模拟，需要真机确认。**
+
 ## 3. 进行中 / 半完成
 
 - 无代码半成品。未在真机验证：Web Push 真实送达、主屏安装后的完整流程。
