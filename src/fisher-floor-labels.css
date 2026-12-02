@@ -7,7 +7,7 @@
 
 /* Patches over the baked-in titles/compasses. Same filter as the artwork
    (map-access.css: .fisher-map-layer > img) so they match its background exactly. */
-.fisher-map-layer > .fisher-art-cover { position: absolute; pointer-events: none; filter: brightness(0.87) saturate(0.94); }
+.fisher-map-layer > .fisher-art-cover { position: absolute; pointer-events: none; filter: brightness(0.74) saturate(0.88); }
 .fisher-art-cover > span { position: absolute; left: 0; right: 0; }
 
 .fisher-map-layer > .fisher-floor-title {

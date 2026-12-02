@@ -12,7 +12,9 @@
    Loaded last (main.tsx) so it wins over the older map rules.
    --------------------------------------------------------------------------- */
 
-.fisher-map-layer > img { filter: brightness(0.87) saturate(0.94); }
+/* 2026-12-02 (uu-dev): back to the original "night library" B darkness (user chose it over 0.87),
+   so dark tables read clearly as dark. Keep in step with .fisher-art-cover in fisher-floor-labels.css. */
+.fisher-map-layer > img { filter: brightness(0.74) saturate(0.88); }
 
 .v2-table.map-place .table-pool {
   position: absolute;

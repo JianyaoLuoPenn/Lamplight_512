@@ -44,7 +44,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 分支 `uu-dev` 从 origin/feature/multiplayer-pwa@9977ec9 创建（组员 csmasteruu 的个人分支）。未合并到 feature/multiplayer-pwa 或 main，未部署。
 - 删除地图上“同专业 / 空桌”的金色方框（v2.css 中 major-match / empty-highlight / table-unavailable 规则）。
 - 新规则 `src/lib/rules.ts` `tableAccess(table, 我的伙伴偏好)`：只看空位与伙伴偏好，不看专业、讨论程度。空桌对所有人开放、满桌对所有人关闭；Just me 只开放空桌；One study partner 另开放“只有 1 人且此人也选 One”的桌；Multiple 另开放“所有成员都选 Multiple”的桌。`tableToPlace` 新增必填 `myPreference`，返回 `openToMe` / `closedReason`；离线不会把桌子变暗（只禁用按钮）。
-- 地图（`src/App.tsx` TableMarker / Discovery / MapAccessKey，新文件 `src/map-access.css`，在 main.tsx 最后引入）：用户选定“夜间图书馆”风格——地图底图轻微压暗（brightness .87），开放桌 = 柔和暖色光晕 + 亮灯；不开放桌 = 柔和深色阴影 + 灰色熄灯（多段渐变 + 3px 模糊，边缘不生硬）。仍可点开暗桌看详情，详情里按钮显示 “Not open to you” 并说明原因。地图上方新增图例与当前偏好说明。
+- 地图（`src/App.tsx` TableMarker / Discovery / MapAccessKey，新文件 `src/map-access.css`，在 main.tsx 最后引入）：用户选定“夜间图书馆”风格——地图底图轻微压暗（brightness .87；2026-12-02 用户改回 B 原版 .74 / saturate .88，见 2j），开放桌 = 柔和暖色光晕 + 亮灯；不开放桌 = 柔和深色阴影 + 灰色熄灯（多段渐变 + 3px 模糊，边缘不生硬）。仍可点开暗桌看详情，详情里按钮显示 “Not open to you” 并说明原因。地图上方新增图例与当前偏好说明。
 - 灯亮度改为取最先开启该桌者（members[0]，服务端按 reserved_at 排序）的讨论程度，原为全桌平均（`src/data.ts` tableLampAppearance）。5 档：光晕大小/不透明度和灯的发光随档位递增；1 档仍保留彩色灯罩、亮灯条和暖色光晕，与暗桌明显区分。
 - Field guide 文案同步更新。
 - **服务端未改**：`claim_seat` 仍只校验物理空位，新规则目前只在前端执行（按钮禁用）。如需强制，需要新迁移 + 本地 `pnpm test:db` + 用户授权后再上云。
@@ -95,6 +95,12 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - `src/App.tsx` 新增 `pickPastPreference`：只把这条历史填进前台表单（第 1 步讨论程度、学习伙伴人数、是否愿意之后交流；第 2 步学院、专业、课程），关掉列表，不保存、不翻页；仍要按箭头翻页，最后一个箭头确认时才保存（`save_preferences`，与最新一条相同则不重复建历史）。从右上角头像菜单打开时，先进入前台（在地图或有座位时确认后回地图，否则回拉灯页）。
 - 不再调用 `adoptPreference`（`api.ts`、`useLamplight.ts`、数据库函数 `adopt_preference_version` 保留未删）；以后新建的历史不会再有 “Reused” 标记，旧记录照常显示。
 - 检查：真实组件在 iPhone 13 / SE 上与用户确认的预览逐像素一致；点一条后表单填好、停在第 1 步、未触发保存，按箭头到第 2 步学院/专业/课程已填；单测 35/35；类型桩无新增错误。
+
+## 2j. uu-dev 分支：地图调回 B 原版暗度 + 演示数据（2026-12-02，用户确认预览）
+
+- 用户觉得暗桌不够暗，指定要最早的 B 方案效果：`src/map-access.css` 楼层图滤镜由 brightness .87 / saturate .94 改回 .74 / .88；`src/fisher-floor-labels.css` 里遮盖块用同一滤镜（两处必须一致，否则遮盖块会露出来）。亮桌、灯、暗桌样式不变。
+- 演示数据（不在仓库里，作为文件给了用户，只在其个人测试项目 lsgcsaynbdcjmyllacvb 用）：`lamplight-demo-data.sql` 在 1F 放 17 个演示用户 / 9 张桌（以 Multiple 视角：5 张亮桌讨论程度 1–5、不同学院专业颜色；暗桌 = Just me 一张、坐满一张、两个 One 一张、一个 One 一张），`lamplight-demo-cleanup.sql` 清除。演示账号邮箱 `@demo.lamplight.invalid`、无密码；演示成员 status=arrived 不会自动离开；脚本可重复运行，已有人坐的桌跳过；清除时真人加入的桌保留。两个脚本在本地模拟库（Supabase 对象用桩）验证过。
+- 检查：真实代码渲染与用户确认的预览逐像素一致；单测 35/35。
 
 ## 3. 进行中 / 半完成
 
@@ -192,6 +198,10 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
   - 云端无任何测试数据（未在云端跑测试、未建测试账号）。APNs/FCM 真实送达未验证。
 - Vercel：项目 `lamplight`（jianyaoluopenns-projects，Hobby），生产网址 https://lamplight-plum.vercel.app ；Production Branch = feature/multiplayer-pwa；3 个 VITE_ 变量已由用户设置。`lamplight.vercel.app` 属于别人（402），不要使用。
 - Supabase Auth（经公开 /auth/v1/settings 核验）：Email 启用、Confirm email 关闭、允许注册。
+- uu-dev 个人测试环境（2026-12-02，csmasteruu 自建，与组员正式环境完全分开，数据不互通）：
+  - Vercel（csmasteruu 个人 Hobby）：https://lamplight-wenqing.vercel.app ；代码来自 GitHub 仓库 csmasteruu/lamplight-wenqing 的 main（本地 remote 名 mine）（= 本仓库 uu-dev，用 `git push --no-verify mine uu-dev:main` 更新）；只设了 VITE_SUPABASE_URL、VITE_SUPABASE_PUBLISHABLE_KEY，未设 VAPID。
+  - Supabase（csmasteruu 个人 Free）：项目 lsgcsaynbdcjmyllacvb。8 个 migration 原样合成一个事务在 SQL Editor 运行一次（未用 CLI，schema_migrations 无记录；以后用 CLI 推送需先对齐版本号）；运行时 RLS 提示选了开启（public 表本已开启，另给 private.request_log / private.settings 开启，函数为表主人不受影响）；核验 67 桌 / 292 座 / 3 个 cron。Auth：Email 启用、Confirm email 关闭、允许注册（已经 /auth/v1/settings 核验）。未部署 hourly-reminders 函数、未建 Vault 密钥 → 无锁屏推送（App 内提醒照常，提醒派发为空操作）。
+  - 2026-12-02 冒烟：页面加载无报错；bundle 只含新项目 URL（不含 pcfpxslaatbfurtwbgoi）；地图 PNG 为真实文件（1.8MB）。
 - GitHub：已推送 feature/multiplayer-pwa。
 
 ## 10. 需要用户完成的配置（只列名称与位置）
