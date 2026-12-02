@@ -7,6 +7,7 @@ import './multiplayer.css'
 import './map-access.css'
 import './front-desk.css'
 import './preferences-fit.css'
+import './map-page.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

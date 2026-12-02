@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import { getFisherFloor } from './fisher';
-import { mapFitSize } from './map-geometry';
+import { mapFillSize, mapLabelSize } from './map-geometry';
+import { FloorArtCovers, FloorCompass, FloorTitle } from './FisherFloorLabels';
 import './fisher-map.css';
 export type MapView = { zoom: number; x: number; y: number };
 type Props = { floor: number; view: MapView; onViewChange: (view: MapView) => void; children?: ReactNode };
@@ -13,7 +14,10 @@ export function FisherMap({ floor, view, onViewChange, children }: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const latest = useRef(view);
   latest.current = view;
-  const base = mapFitSize(size.width,size.height,asset.width,asset.height);
+  // 2026-12-02 (uu-dev): at 100% the whole floor plan is stretched to fill the camera — never cropped.
+  const base = mapFillSize(size.width, size.height);
+  // Floor title + compass: one size for every floor, from the camera (not the zoom), never stretched.
+  const labelSize = mapLabelSize(base.width, base.height);
   const geometry = useRef({ size, base });
   geometry.current = { size, base };
   useLayoutEffect(() => {
@@ -49,7 +53,6 @@ export function FisherMap({ floor, view, onViewChange, children }: Props) {
     const el = container.current;
     if (!el) return;
     const wheel = (event: WheelEvent) => {
-      if ((event.target as HTMLElement).closest('.fisher-map-tools')) return;
       event.preventDefault();
       const rect = el.getBoundingClientRect();
       zoomAt(latest.current.zoom * Math.exp(-event.deltaY * .002), event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2);
@@ -83,7 +86,7 @@ export function FisherMap({ floor, view, onViewChange, children }: Props) {
   const end = (event: ReactPointerEvent<HTMLDivElement>) => { pointers.current.delete(event.pointerId); };
   const zoom = limit(view.zoom, 1, MAX_ZOOM);
   const imageWidth = base.width * zoom, imageHeight = base.height * zoom;
-  return <div className="fisher-map-slot"><div className="fisher-map-frame"><div className="fisher-map" ref={container} tabIndex={0} role="region" aria-label={`${asset.name} map. Drag to pan, pinch or use plus and minus to zoom. Arrow keys pan.`} data-testid="fisher-map" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={event => {
+  return <div className="fisher-map-slot"><div className="fisher-map-frame"><div className="fisher-map" ref={container} tabIndex={0} role="region" aria-label={`${asset.name} map. Drag to pan. Pinch, scroll or press plus and minus to zoom. Arrow keys pan.`} data-testid="fisher-map" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={event => {
     if ((event.target as HTMLElement).closest('button,a,input,select,textarea')) return;
     const v = latest.current, step = event.shiftKey ? 15 : 5;
     if (event.key === '+' || event.key === '=') zoomAt(v.zoom + .25);
@@ -93,17 +96,14 @@ export function FisherMap({ floor, view, onViewChange, children }: Props) {
     else return;
     event.preventDefault();
   }}>
-    <div className="fisher-map-layer" data-testid="fisher-map-layer" style={{ width: imageWidth, height: imageHeight, transform: `translate(${size.width / 2 - view.x / 100 * imageWidth}px, ${size.height / 2 - view.y / 100 * imageHeight}px)` }}>
+    <div className="fisher-map-layer" data-testid="fisher-map-layer" style={{ '--map-label': `${labelSize}px`, width: imageWidth, height: imageHeight, transform: `translate(${size.width / 2 - view.x / 100 * imageWidth}px, ${size.height / 2 - view.y / 100 * imageHeight}px)` } as CSSProperties}>
       <img src={asset.src} alt={`Approved pixel artwork of Fisher Fine Arts Library, ${asset.name}. Illustrative, not a verified indoor survey.`} width={asset.width} height={asset.height} draggable={false} />
+      <FloorArtCovers floor={asset.id} />
+      <FloorTitle name={asset.name} />
+      <FloorCompass />
       <div className="fisher-map-overlays">{children}</div>
     </div>
     </div>
-    <div className="fisher-map-tools" data-map-interactive aria-label="Map controls">
-      <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomAt(latest.current.zoom - .25)}>−</button>
-      <span aria-live="polite">{Math.round(zoom * 100)}%</span>
-      <button type="button" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomAt(latest.current.zoom + .25)}>+</button>
-    </div>
-
   </div></div>;
 }
 export default FisherMap;

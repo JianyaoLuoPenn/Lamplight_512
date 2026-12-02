@@ -1,0 +1,31 @@
+/* ---------------------------------------------------------------------------
+   Floor title + compass (2026-12-02, uu-dev) — see FisherFloorLabels.tsx.
+   Everything is in em of --map-label, which FisherMap sets from the map frame
+   (mapLabelSize): the same on every floor, scaled uniformly, never stretched.
+   Positions are in % of the floor plan, the same on every floor.
+   --------------------------------------------------------------------------- */
+
+/* Patches over the baked-in titles/compasses. Same filter as the artwork
+   (map-access.css: .fisher-map-layer > img) so they match its background exactly. */
+.fisher-map-layer > .fisher-art-cover { position: absolute; pointer-events: none; filter: brightness(0.87) saturate(0.94); }
+.fisher-art-cover > span { position: absolute; left: 0; right: 0; }
+
+.fisher-map-layer > .fisher-floor-title {
+  position: absolute; left: 7.5%; top: 5%;
+  font-size: var(--map-label, 12px);
+  display: grid; gap: 0.12em; padding: 0.36em 0.7em 0.42em;
+  background: #0e1c19; border: max(1px, 0.09em) solid #c3a062;
+  box-shadow: inset 0 0 0 0.2em #0e1c19, inset 0 0 0 calc(0.2em + 1px) #7d6a45;
+  white-space: nowrap; pointer-events: none;
+}
+.fisher-floor-title strong { font: 400 0.85em/1.1 "Pixelify Sans", monospace; color: #d8b46e; letter-spacing: 0.01em; }
+.fisher-floor-title span { font: 400 1em/1.05 "Pixelify Sans", monospace; color: #f4dfaa; letter-spacing: 0.02em; }
+
+.fisher-map-layer > .fisher-floor-compass {
+  position: absolute; right: 8.5%; top: 5%;
+  font-size: var(--map-label, 12px);
+  display: flex; flex-direction: column; align-items: center; gap: 0.2em;
+  color: #e9c98a; pointer-events: none;
+}
+.fisher-floor-compass span { font: 400 1.1em/1 "Pixelify Sans", monospace; }
+.fisher-floor-compass svg { width: 0.55em; height: 1.45em; fill: currentColor; }

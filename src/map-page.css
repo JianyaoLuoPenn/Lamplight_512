@@ -1,0 +1,59 @@
+/* ---------------------------------------------------------------------------
+   Map page: a bigger map on one screen (2026-12-02, uu-dev)
+   - No zoom buttons or percentage: pinch, scroll/trackpad, or the + / − keys zoom
+     (see FisherMap.tsx).
+   - The map frame fills all the space left under the page header, as a rectangle.
+     At 100% the whole floor plan — title and compass included — is stretched to
+     fill it (mapFillSize): never cropped, may change aspect ratio.
+   - Smaller title, notice, floor tabs, "Your lamp" and legend so the page never scrolls.
+   - Wide screens: map on the left, "Your lamp" and the legend in a side column.
+   `.app.scene-map` prefixes make these win over the older map rules. Loaded last (main.tsx).
+   --------------------------------------------------------------------------- */
+
+/* Map frame: fill the remaining space. */
+.app.scene-map .fisher-map-slot { display: block; }
+.app.scene-map .fisher-map-frame { position: relative; width: 100%; height: 100%; }
+.app.scene-map .fisher-map-frame > .fisher-map { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; background: #0d1a18; }
+.app.scene-map .fisher-map-layer > img { image-rendering: pixelated; }
+
+/* Tighter page chrome. */
+.app.scene-map .discovery { padding: 8px 12px 10px; }
+.app.scene-map .discovery .discovery-top { margin: 0 0 2px; align-items: center; }
+.app.scene-map .discovery .discovery-top h1 { font-size: 22px; line-height: 1.1; max-width: none; }
+.app.scene-map .discovery .edit-preferences { min-height: 36px; }
+.app.scene-map .discovery .lp-availability { font-size: 12px; line-height: 1.2; margin: 0 0 6px; }
+.app.scene-map .discovery .v2-floor-tabs { margin-bottom: 6px; }
+.app.scene-map .discovery .v2-floor-tabs > button { min-height: 42px; padding: 3px 2px; gap: 1px; }
+.app.scene-map .discovery .v2-floor-tabs .floor-name { font-size: 14px; line-height: 1.05; }
+.app.scene-map .discovery .v2-floor-tabs .floor-spots { font-size: 13px; }
+.app.scene-map .discovery .v2-floor-tabs .floor-spots .pixel-lamp { width: 14px; height: 15px; }
+.app.scene-map .discovery .your-map-lamp { gap: 8px; padding-bottom: 4px; }
+.app.scene-map .discovery .your-map-lamp > .pixel-lamp { width: 26px; height: 29px; }
+.app.scene-map .discovery .your-map-lamp > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.app.scene-map .discovery .your-map-lamp strong { font-size: 16px; }
+.app.scene-map .discovery .your-map-lamp span { font-size: 14px; }
+.app.scene-map .discovery .your-map-lamp > p { display: none; }
+.app.scene-map .discovery .map-access-key { font-size: 13px; gap: 1px 12px; margin: 0 0 6px; }
+.app.scene-map .discovery .map-access-key .key-swatch { width: 18px; height: 13px; }
+.app.scene-map .discovery .map-access-key .key-rule { font-size: 12px; }
+
+@media (min-width: 601px) {
+  .app.scene-map .discovery .edit-preferences { font-size: 16px; }
+}
+
+/* Wide screens: map on the left, "Your lamp" and the legend in a side column. */
+@media (min-width: 900px) {
+  .app.scene-map .discovery { padding: 10px 24px 14px; }
+  .app.scene-map .discovery .discovery-top h1 { font-size: 26px; }
+  .app.scene-map .discovery .lp-availability { font-size: 14px; }
+  .app.scene-map .discovery .map-column { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto auto minmax(0, 1fr); column-gap: 24px; }
+  .app.scene-map .discovery .v2-floor-tabs { grid-column: 1 / -1; grid-row: 1; }
+  .app.scene-map .discovery .fisher-map-slot { grid-column: 1; grid-row: 2 / 5; height: 100%; }
+  .app.scene-map .discovery .your-map-lamp { grid-column: 2; grid-row: 2; align-items: flex-start; padding: 12px; background: #17221d; border: 1px solid #c49a5244; }
+  .app.scene-map .discovery .your-map-lamp > .pixel-lamp { width: 40px; height: 44px; }
+  .app.scene-map .discovery .your-map-lamp > div { display: grid; gap: 3px; }
+  .app.scene-map .discovery .your-map-lamp strong { font-size: 20px; }
+  .app.scene-map .discovery .your-map-lamp span { font-size: 16px; }
+  .app.scene-map .discovery .map-access-key { grid-column: 2; grid-row: 3; align-self: start; margin-top: 10px; font-size: 15px; }
+  .app.scene-map .discovery .map-access-key .key-rule { font-size: 14px; }
+}
