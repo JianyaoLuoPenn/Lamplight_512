@@ -178,13 +178,18 @@ export type Place = {
 export function lampBrightness(level: number) {
   return [0.3, 0.46, 0.64, 0.82, 1][Math.max(0, Math.min(4, Math.round(level) - 1))];
 }
-/** Brightness follows the discussion level of the person who started the table (occupants are ordered by join time). */
+/**
+ * A table's lamp belongs to the person who started the table: its colour (their school and major)
+ * and brightness (their discussion level) follow only that person (2026-12-02, uu-dev; colour used
+ * to mix every member's shade). Occupants are ordered by join time, so if the starter leaves, the
+ * lamp passes to whoever joined next.
+ */
 export function tableLampAppearance(place: Pick<Place, "occupants">) {
-  const people = place.occupants ?? [];
-  if (!people.length) return null;
+  const first = place.occupants?.[0];
+  if (!first) return null;
   return {
-    colors: [...new Set(people.map(person => academicLampColor(person.schoolGroupId, person.major) ?? "#3f6d50"))],
-    level: Math.max(1, Math.min(5, Math.round(people[0].studyModeLevel))),
+    colors: [academicLampColor(first.schoolGroupId, first.major) ?? "#3f6d50"],
+    level: Math.max(1, Math.min(5, Math.round(first.studyModeLevel))),
   };
 }
 

@@ -108,6 +108,12 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 结束学习时：新增 `endingTarget`，在 0.8 秒结束动画期间学习页继续显示刚结束的那次学习（`studyMembership`），之后照旧进入完成页，不再闪出空页面。
 - 检查：类型桩无新增错误，单测 35/35；App 级流程（过期、离开、结束）只做了代码走查，未在真实账号上跑。
 
+## 2l. uu-dev 分支：桌灯颜色只跟开桌的人（2026-12-02，用户确认）
+
+- `src/data.ts` 的 `tableLampAppearance`：灯的颜色（学院+专业）和亮度（讨论程度）都只取第一个成员（开桌的人）；原来颜色是全桌每人一段的多色灯。成员按加入时间排序，开桌的人离开后灯交给下一个最早加入的人。只影响地图上的桌灯；学习页里每个人自己的灯、开放/不开放规则不变；点开桌子详情仍列出每个人的专业。
+- Field guide 文案同步：“A group’s lamp — its colour and brightness — follows the person who started the table; if they leave, it passes to whoever joined next.”
+- `tests/study-modes.test.ts`：原“mixed tables keep each distinct shade”改为“a group lamp takes colour and brightness only from the person who started the table”（含开桌人离开后交接）。单测 35/35；类型桩无新增错误；演示数据渲染确认地图上没有多色灯。
+
 ## 3. 进行中 / 半完成
 
 - 无代码半成品。未在真机验证：Web Push 真实送达、主屏安装后的完整流程。
