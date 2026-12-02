@@ -210,7 +210,7 @@ export function PixelIcon({
   name,
   className = "",
 }: {
-  name: "book" | "arrow" | "close" | "seat" | "check" | "spark" | "stairs" | "pause" | "leaf";
+  name: "book" | "arrow" | "close" | "seat" | "check" | "spark" | "stairs" | "pause" | "leaf" | "frontDesk";
   className?: string;
 }) {
   const paths = {
@@ -241,6 +241,21 @@ export function PixelIcon({
     stairs: <path d="M1 12h3V9h3V6h3V3h5v2h-3v3H9v3H6v3H1z" fill="currentColor" />,
     pause: <path d="M3 2h4v12H3zm6 0h4v12H9z" fill="currentColor" />,
     leaf: <path d="M8 1h5v7h-2v3H8v2H5v2H3v-3H2V7h2V4h4zm1 4H7v3H5v3h2V9h2z" fill="currentColor" />,
+    // 2026-12-02 (uu-dev): the student librarian behind the front desk (same colours as the reception art).
+    frontDesk: (
+      <>
+        <path d="M5 1h6v1H5zM4 2h8v1H4z" fill="#34271e" />
+        <path d="M4 3h8v1H4z" fill="#483629" />
+        <path d="M4 4h1v1H4zM7 4h2v1H7zM11 4h1v1H11zM4 5h2v1H4zM7 5h2v1H7zM10 5h2v1H10zM4 6h8v1H4zM5 7h6v1H5zM2 10h1v1H2zM13 10h1v1H13z" fill="#ba946a" />
+        <path d="M5 4h2v1H5zM9 4h2v1H9z" fill="#d5b771" />
+        <path d="M6 5h1v1H6zM9 5h1v1H9z" fill="#30271e" />
+        <path d="M3 8h10v1H3zM2 9h12v1H2zM3 10h10v1H3z" fill="#5f7355" />
+        <path d="M0 11h8v1H0zM12 11h4v1H12z" fill="#b08750" />
+        <path d="M8 11h4v1H8z" fill="#d5c196" />
+        <path d="M0 12h16v1H0zM0 13h1v1H0zM7 13h1v1H7zM15 13h1v1H15zM0 14h1v1H0zM7 14h1v1H7zM15 14h1v1H15zM0 15h16v1H0z" fill="#9c7041" />
+        <path d="M1 13h6v1H1zM8 13h7v1H8zM1 14h6v1H1zM8 14h7v1H8z" fill="#4f3524" />
+      </>
+    ),
   };
   return (
     <svg

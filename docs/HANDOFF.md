@@ -114,6 +114,12 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - Field guide 文案同步：“A group’s lamp — its colour and brightness — follows the person who started the table; if they leave, it passes to whoever joined next.”
 - `tests/study-modes.test.ts`：原“mixed tables keep each distinct shade”改为“a group lamp takes colour and brightness only from the person who started the table”（含开桌人离开后交接）。单测 35/35；类型桩无新增错误；演示数据渲染确认地图上没有多色灯。
 
+## 2m. uu-dev 分支：地图页“回到前台”按钮换成前台馆员图标（2026-12-02，用户选方案 B）
+
+- `src/PixelArt.tsx` 的 `PixelIcon` 新增 `frontDesk`：16×16 像素图，馆员（深棕头发、金色眼镜、绿毛衣）坐在前台后面，桌上一张纸，颜色取自 `src/art.ts` 的前台画（`frontDesk` / `person`）。
+- `src/App.tsx` 地图页 `.edit-preferences` 按钮由书本图标改为 `frontDesk`；文字（电脑上 “Your preferences ↗”、读屏 “Your preferences”）不变。Field guide、Past preferences 的书本图标不变。
+- 检查：真实代码渲染的按钮与用户确认的预览逐像素一致（手机、电脑）；单测 35/35；类型桩无新增错误。
+
 ## 3. 进行中 / 半完成
 
 - 无代码半成品。未在真机验证：Web Push 真实送达、主屏安装后的完整流程。

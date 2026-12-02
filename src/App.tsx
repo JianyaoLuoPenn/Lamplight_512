@@ -650,7 +650,7 @@ function Discovery({ tables, loaded, preferences, floor, setFloor, membership, c
       <button className="text-button" disabled={!canAct || busy} onClick={() => setLeaveOpen(true)}>Release my seat</button>
     </div>}
     <div className="discovery-top"><div><h1>{LIBRARY_NAME}</h1></div>
-      <button className="text-button edit-preferences" aria-label="Your preferences" title="Your preferences" onClick={onEdit}><PixelIcon name="book" /> Your preferences ↗</button></div>
+      <button className="text-button edit-preferences" aria-label="Your preferences" title="Your preferences" onClick={onEdit}><PixelIcon name="frontDesk" /> Your preferences ↗</button></div>
     <p className="lp-availability">{AVAILABILITY_NOTICE}</p>
     <div className="discovery-layout"><div className="map-column">
       <div className="floor-tabs v2-floor-tabs" aria-label="Library floors">{FLOORS.map((f) => {
