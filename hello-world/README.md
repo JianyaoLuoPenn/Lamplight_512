@@ -7,17 +7,19 @@ One-screen React app that shows "Hello World", served by a Node.js (Express) ser
 ```bash
 npm install
 npm run build   # build the React app into dist/
-npm start       # Node.js server on http://localhost:3000
+npm start       # Node.js server on http://localhost:3000/hello_styles/
 ```
 
-- Computer: open http://localhost:3000
-- Phone (same Wi-Fi as the computer): open http://<computer-LAN-IP>:3000
+- Computer: open http://localhost:3000/hello_styles/
+- Phone (same Wi-Fi as the computer): open http://<computer-LAN-IP>:3000/hello_styles/
   (macOS: `ipconfig getifaddr en0`)
 
 ## Deploy (Vercel)
 
-Vercel project settings: Root Directory `hello-world`, Framework `Vite`
-(build `npm run build`, output `dist`). The React app is served statically and
+Vercel project `lamplight-hello-world`: Root Directory `hello-world`, settings in
+`vercel.json`, production branch `feature/multiplayer-pwa`. Live at
+https://lamplight-plum.vercel.app/hello_styles (Lamplight's vercel.json proxies
+`/hello_styles` here; Lamplight's service worker skips that path). The React app is served statically and
 `api/hello.js` runs as a Node.js function at `/api/hello`.
 
 During development, `npm run dev` starts the Vite dev server with hot reload

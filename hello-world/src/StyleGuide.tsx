@@ -206,7 +206,7 @@ export default function StyleGuide() {
               <figcaption>Study room · lamp lit</figcaption>
             </figure>
             <figure>
-              <div className="sg-frame"><img src="/art/fisher-floor-1.png" alt="Pixel-art floor plan of Fisher Library, floor 1" /></div>
+              <div className="sg-frame"><img src={`${import.meta.env.BASE_URL}art/fisher-floor-1.png`} alt="Pixel-art floor plan of Fisher Library, floor 1" /></div>
               <figcaption>Floor map · Fisher floor 1</figcaption>
             </figure>
           </div>
