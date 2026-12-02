@@ -7,11 +7,15 @@
   "rewrites": [
     {
       "source": "/hello_styles",
-      "destination": "https://lamplight-hello-world.vercel.app/hello_styles/"
+      "destination": "https://lamplight-hello-world.vercel.app/index.html"
     },
     {
-      "source": "/hello_styles/:path*",
-      "destination": "https://lamplight-hello-world.vercel.app/hello_styles/:path*"
+      "source": "/hello_styles/",
+      "destination": "https://lamplight-hello-world.vercel.app/index.html"
+    },
+    {
+      "source": "/hello_styles/:path+",
+      "destination": "https://lamplight-hello-world.vercel.app/hello_styles/:path+"
     },
     {
       "source": "/(.*)",
