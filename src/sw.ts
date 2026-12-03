@@ -13,7 +13,7 @@ cleanupOutdatedCaches();
 
 // SPA navigations fall back to the cached shell. Supabase API/Auth requests are
 // cross-origin and never routed here, so private responses are never cached.
-registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/api\//, /\/[^/?]+\.[^/]+$/] }));
+registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/api\//, /^\/hello_styles(\/|$)/, /\/[^/?]+\.[^/]+$/] }));
 
 // Large floor artwork: cache on first view, same-origin only.
 registerRoute(

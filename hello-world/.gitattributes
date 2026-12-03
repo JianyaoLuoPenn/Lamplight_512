@@ -1,0 +1,4 @@
+# Ship this demo's small images and fonts as real files (not Git LFS pointers),
+# so Vercel can build it without LFS support.
+*.png -filter -diff -merge -text
+*.ttf -filter -diff -merge -text

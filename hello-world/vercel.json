@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/hello_styles/",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/hello_styles",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/hello_styles/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/hello_styles/api/:path*",
+      "destination": "/api/:path*"
+    },
+    {
+      "source": "/hello_styles/:path+",
+      "destination": "/:path+"
+    }
+  ]
+}
