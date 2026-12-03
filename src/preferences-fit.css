@@ -108,3 +108,16 @@ html:has(.app.scene-reception), body:has(.app.scene-reception) { overscroll-beha
   .app.scene-reception .preference-page .school-options .subject { min-height: 42px; font-size: 16px; }
   .app.scene-reception .preference-page:has(.major-suggestion) .school-options .subject { min-height: 39px; }
 }
+
+/* "Past preferences": a quiet outlined chip, easier to spot than plain text but lighter than the
+   arrow buttons (user request 2026-12-02). */
+.app.scene-reception .intro-meta .lp-history-link {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 4px;
+  min-height: 30px; padding: 3px 9px;
+  font-size: 15px; color: #4a4d2f;
+  background: rgb(255 248 228 / 45%);
+  border: 1px solid #b49152; box-shadow: 1px 1px 0 #b4915255;
+}
+.app.scene-reception .intro-meta .lp-history-link .pixel-icon { width: 15px; height: 15px; color: #9a7634; }
+.app.scene-reception .intro-meta .lp-history-link:hover,
+.app.scene-reception .intro-meta .lp-history-link:focus-visible { background: rgb(255 248 228 / 80%); border-color: #8f6d33; }

@@ -1,0 +1,38 @@
+/*
+ * The app is one fixed screen, like a native app (user request 2026-12-02):
+ * the page itself never scrolls or rubber-bands. Each scene fills the space under the header.
+ * Only content that really is longer than the screen scrolls, inside its own panel
+ * (dialogs, and the sign-in card on small phones), and that panel does not bounce the page.
+ * Loaded last (main.tsx).
+ */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+#root { height: 100%; }
+body .app { height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: none; }
+body .app > .scene-content { flex: 1 1 auto; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+body .app > .site-header, body .app > .site-footer, body .app > .lp-connection { flex-shrink: 0; }
+
+/* Entrance: the building scales to the space left under the title; the enter button always shows. */
+body .app.scene-entrance .entrance { height: 100%; min-height: 0; overflow: hidden; container-type: size; }
+body .app.scene-entrance .entrance-world { width: calc(min(100cqh - 219px, 650px) * 1.42857); }
+@media (max-width: 760px) {
+  body .app.scene-entrance .entrance-world { width: calc(min(100cqh - 167px, 650px) * 1.42857); }
+}
+@media (max-height: 700px) {
+  body .app.scene-entrance .entrance-title h1 { font-size: 60px; }
+  body .app.scene-entrance .entrance-title { top: 14px; }
+  body .app.scene-entrance .entrance-world { width: calc(min(100cqh - 150px, 650px) * 1.42857); }
+}
+
+/* Sign-in / create account / nickname: the card scrolls inside the scene only if it can't fit. */
+body .app .auth-scene { height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; align-content: safe center; }
+
+/* Sign-in fits one screen on phones and iPad landscape: drop the decorative lamp above the card and
+   the decorative footer on these scenes when height is tight. Very short phones scroll inside the card area. */
+@media (max-height: 900px) {
+  body .app:is(.scene-signin, .scene-nickname) .auth-lamp { display: none; }
+  body .app:is(.scene-signin, .scene-nickname) > .site-footer { display: none; }
+}
+@media (max-width: 600px) {
+  body .app .auth-scene { padding-top: 12px; padding-bottom: 12px; }
+  body .app .auth-card { gap: 10px; padding: 20px 16px; }
+}
