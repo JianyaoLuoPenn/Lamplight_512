@@ -44,6 +44,8 @@
 .table-study-mode{top:-2px;left:0;transform:translateX(-25%);font-size:12px;padding:2px 3px;background:#192e25;color:#f5e6bd;border-color:#ae9157}
 /* Selected table: arrow only, no box (user request 2026-12-02). */
 .v2-table.selected .selection-arrow{top:-18px;font-size:11px}
+/* Centre the arrow over the lamp: span the marker and centre the glyph (transform is taken by selection-bob). */
+.v2-table .selection-arrow{left:0;right:0;text-align:center}
 .v2-details{padding-top:20px!important}
 .back-to-map{display:block;min-height:44px;margin-bottom:15px!important;font-size:16px!important}
 .browse-tables{display:block;min-height:44px;text-align:center;margin:14px auto;font-size:17px}
