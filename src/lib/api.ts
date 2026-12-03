@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { LibraryState, MyState, PreferencePayload, PreferenceVersion, StudyRecord, Membership } from "./rules";
+import type { LibraryState, MyState, PreferencePayload, PreferenceVersion, StudyRecord, Membership, CompanionCard } from "./rules";
 
 export type Outcome<T> = ({ ok: true; code?: string } & T) | { ok: false; code: string; [k: string]: unknown };
 
@@ -45,6 +45,9 @@ export const api = {
   libraryState: (libraryId: string) => read<LibraryState>("get_library_state", { p_library_id: libraryId }),
   preferenceHistory: () => read<PreferenceVersion[]>("get_preference_history", { p_limit: 50 }),
   studyRecords: () => read<StudyRecord[]>("get_study_records", { p_limit: 100 }),
+  companionCard: (memberId: string) => rpc<{ card: CompanionCard }>("get_companion_card", { p_member_id: memberId }, 2),
+  myContact: () => rpc<{ phone: string; email: string }>("get_my_contact", {}, 2),
+  setMyContact: (phone: string, email: string) => rpc<{ phone: string; email: string }>("set_my_contact", { p_phone: phone, p_email: email }),
   setNickname: (nickname: string) => rpc<{ nickname: string }>("set_nickname", { p_nickname: nickname }),
   setReminders: (enabled: boolean) => rpc<{ reminders_enabled: boolean }>("set_reminders", { p_enabled: enabled }),
   setReminderInterval: (minutes: number) => rpc<{ reminder_interval_minutes: number }>("set_reminder_interval", { p_minutes: minutes }),

@@ -144,7 +144,8 @@ test("crowding notice is per person and non-blocking", () => {
   assert.equal(rules.crowdingWarning([member({ partner_preference: "solo", is_me: true })], 2), false, "own preference is not a notice about others");
   assert.equal(rules.CROWDING_NOTICE, "Some people at this table prefer fewer study partners.");
   assert.match(rules.AVAILABILITY_NOTICE, /not live seat sensors/);
-  assert.match(rules.DISCLOSURE_NOTICE, /email/);
+  assert.match(rules.DISCLOSURE_NOTICE, /profile photo/);
+  assert.match(rules.DISCLOSURE_NOTICE, /contact details go only to people you study with/);
 });
 
 test("every member keeps an individual lamp on the details list", () => {
@@ -238,4 +239,12 @@ test("usernames map to private placeholder logins and are validated", () => {
   assert.match(rules.authErrorMessage("User already registered"), /taken/);
   assert.match(rules.authErrorMessage("Invalid login credentials"), /incorrect/);
   assert.doesNotMatch(rules.authErrorMessage("Invalid login credentials"), /username is taken/);
+});
+
+test("contact details: optional, phone and email shapes checked before saving", async () => {
+  const { contactError } = await import("../src/lib/rules.ts");
+  assert.equal(contactError("", ""), null);
+  assert.equal(contactError("+1 (215) 555-0101", "a.b@upenn.edu"), null);
+  assert.match(contactError("call me", "") ?? "", /Phone/);
+  assert.match(contactError("", "nope") ?? "", /email/);
 });

@@ -293,7 +293,7 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
         <div className="header-actions">
           {signedIn && profile && !["entrance", "signin", "nickname"].includes(scene) && (
             <button className="text-button account-button" aria-label="Your library card" onClick={() => setPanel("account")}>
-              <PixelAvatar nickname={profile.nickname} color={lp.me?.latest_preference ? lampColorFor(lp.me.latest_preference.school_group_id, lp.me.latest_preference.major) : undefined} />
+              <PixelAvatar nickname={profile.nickname} path={profile.avatar_path} color={lp.me?.latest_preference ? lampColorFor(lp.me.latest_preference.school_group_id, lp.me.latest_preference.major) : undefined} />
               <span className="account-name">{profile.nickname}</span>
             </button>
           )}
@@ -735,7 +735,7 @@ function TableDetails({ table, preferences, myPreference, membership, canAct, bu
       {table.members.map((m) => <li key={m.member_id} className="lp-member">
         <Lamp quietness={m.study_mode_level} color={academicLampColor(m.school_group_id, m.major)} />
         <div>
-          <strong>{m.nickname}{m.is_me ? " (you)" : ""}</strong>
+          <strong className="lp-member-name"><PixelAvatar nickname={m.nickname} color={m.lamp_color} path={m.avatar_path} />{m.nickname}{m.is_me ? " (you)" : ""}</strong>
           <span className={`lp-status ${m.status}`}>{m.status === "arrived" ? "Arrived" : "On the way"}</span>
           <small>{SCHOOLS.find((s) => s.id === m.school_group_id)?.name ?? "School not shared"}{m.major ? ` · ${m.major}` : ""}</small>
           <small>{m.course || "No course listed"}</small>

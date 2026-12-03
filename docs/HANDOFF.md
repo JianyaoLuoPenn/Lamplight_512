@@ -259,3 +259,8 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 弹窗布局：`src/modal-layout.css`（最后加载）让所有 `.modal-backdrop` 从顶部栏下方开始。
 - 2026-12-02 线上已加入 35 个演示用户（18 张桌，全部 arrived），密码在本机未入库的 `.env.demo-accounts`；真实用户 anvi（fisher-4-9）未受影响。Supabase 注册有频率限制，脚本可重复运行。弹窗布局已在线上用 iPhone 18 Pro / iPad Pro 11 尺寸验证。
 - 2026-12-03 布局：`src/app-shell.css` 让整个应用固定一屏不滚动（弹窗与小屏登录卡片内部可滚动）；导航页重做（全高地图、以自己的桌为中心放大、底部操作卡片）；配对页按剩余高度缩放画面、隐藏页脚；学习页换桌入口改名为 “Map · Change table”。检查方法：Playwright 遍历所有页面，找出被裁掉或超出屏幕的按钮和标题（整页不滚动后不能再用 scrollHeight 判断）。
+- 2026-12-03 学习记录同伴 + 联系方式 + 头像上传（用户确认，见 REQUIREMENTS 变更记录）：
+  - 迁移 `20261203000100_study_companions_contact_cards.sql`：`contact_cards` 表（无客户端权限）；`get_study_records` 每条记录带 `companions`；`get_companion_card`（重新核对“同桌且时间重叠”，联系方式只在对方那次选 Connect later: Yes 时返回）；`get_my_contact` / `set_my_contact`（清空即删除）。
+  - 迁移 `20261203000200_profile_avatars.sql`：`profiles.avatar_path`；公开读取的 `avatars` 桶（256 KB、只收 image/jpeg）；storage.objects 策略只允许上传/查看/删除自己的文件，未使用文件上限 3（`private.stray_avatar_count`，为此给 authenticated 开了 private schema 的 usage）；`set_avatar` 只接受自己上传的文件并返回旧文件名供前端删除；`get_my_state`、`public_members`、companions、名片都带 `avatar_path`。
+  - 前端：`src/AvatarEditor.tsx`（取景：拖动、双指、滚轮、滑杆、方向键）、`src/lib/avatar.ts`、`PixelAvatar` 支持照片（加载失败回退首字母）；账户卡片可点头像修改，新增 Contact details；Study log 人名按钮与名片弹窗（Esc 先关名片）。
+  - 测试：单测 37/37；test:db 20/20（新增同伴/联系方式隐私、头像权限）；Playwright：联系方式、名片、取景后保存的图片像素与取景一致、别人在桌子详情看到照片、删除后回到首字母；e2e 和全页面裁切检查（iPhone 18 Pro / SE / iPad 横屏）均 0 错误。

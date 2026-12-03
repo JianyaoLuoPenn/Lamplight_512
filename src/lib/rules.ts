@@ -9,6 +9,7 @@ export type PublicMemberStatus = "reserved" | "arrived";
 export type PublicMember = {
   member_id: string;
   nickname: string;
+  avatar_path?: string | null;
   school_group_id: string;
   major: string;
   course: string;
@@ -81,7 +82,7 @@ export type Membership = {
 export type MyState = {
   server_now: string;
   user_id: string;
-  profile: { nickname: string; reminders_enabled: boolean; reminder_interval_minutes?: number } | null;
+  profile: { nickname: string; reminders_enabled: boolean; reminder_interval_minutes?: number; avatar_path?: string | null } | null;
   latest_preference: PreferenceVersion | null;
   membership: Membership | null;
 };
@@ -100,14 +101,40 @@ export type StudyRecord = {
   end_reason: "finished" | "swapped";
   end_requested_at: string | null;
   synced_at: string;
+  /** People seated at the same table while this session ran (2026-12-03). */
+  companions?: Companion[];
 };
+
+export type Companion = { member_id: string; nickname: string; lamp_color: string; avatar_path?: string | null };
+
+/** What a study-log companion card shows. Phone/email are empty unless they chose “Connect later: Yes”. */
+export type CompanionCard = {
+  nickname: string;
+  avatar_path?: string | null;
+  lamp_color: string;
+  school_group_id: string;
+  major: string;
+  open_to_connect: boolean;
+  phone: string;
+  email: string;
+};
+
+export const PHONE_PATTERN = /^\+?[0-9][0-9 ().-]{4,28}$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function contactError(phone: string, email: string): string | null {
+  const p = phone.trim(), e = email.trim();
+  if (p && !PHONE_PATTERN.test(p)) return MESSAGES.invalid_phone;
+  if (e && (e.length > 254 || !EMAIL_PATTERN.test(e))) return MESSAGES.invalid_email;
+  return null;
+}
 
 export const RESERVATION_MS = 3 * 60_000;
 export const DEFAULT_LAMP_COLOR = "#3f6d50";
 export const AVAILABILITY_NOTICE = "Availability reflects Lamplight check-ins, not live seat sensors. Actual seats may differ.";
 export const CROWDING_NOTICE = "Some people at this table prefer fewer study partners.";
 export const SOLO_NOTICE = "Someone here prefers to study solo. Sharing a table isn’t an invitation to chat — please keep to yourself unless they say hello.";
-export const DISCLOSURE_NOTICE = "When you join, your nickname and this session’s preferences (school, major, course, discussion level, partner preference, open to connecting) are shown to other signed-in Lamplight users at this table. Your email and history stay private.";
+export const DISCLOSURE_NOTICE = "When you join, your nickname, profile photo and this session’s preferences (school, major, course, discussion level, partner preference, open to connecting) are shown to other signed-in Lamplight users at this table. Your contact details go only to people you study with, and only if you’re open to connecting.";
 
 // ---------------------------------------------------------------------------
 // Partner preference
@@ -422,6 +449,11 @@ const MESSAGES: Record<string, string> = {
   not_found: "That session couldn’t be found. It may have ended on another device.",
   offline: "You’re offline. This needs a connection so the library can confirm it.",
   network: "We couldn’t reach Lamplight. Your seat and timer are unchanged — try again.",
+  invalid_phone: "Phone numbers can use digits, spaces, + ( ) - and . (5–30 characters).",
+  invalid_email: "That email address doesn’t look right.",
+  avatar_upload: "We couldn’t upload that photo. Please try again.",
+  avatar_not_found: "That photo didn’t finish uploading. Please try again.",
+  avatar_unreadable: "That file couldn’t be opened as a photo. Try a JPEG or PNG.",
 };
 
 export function messageFor(code: string | undefined) {

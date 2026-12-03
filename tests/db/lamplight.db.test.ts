@@ -3,6 +3,7 @@
 // Uses real Auth users (email OTP), real RPCs, real concurrent transactions.
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { randomUUID } from "node:crypto";
 import { admin, anonClient, arrive, call, claim, newUser, PREFS, ready, resetActivity, rid, secondDevice, tableState } from "./helpers.ts";
 
 before(async () => {
@@ -189,6 +190,104 @@ test("Just me does not close the table; others may still join", async () => {
   assert.equal(t.members.find((m: any) => !m.is_me).partner_preference, "solo");
   await call(solo, "end_study", { p_request_id: rid(), p_membership_id: c.membership.id });
   await call(other, "end_study", { p_request_id: rid(), p_membership_id: j.membership.id });
+});
+
+test("study log names companions; contact details only when they were open to connecting", async () => {
+  const open = await newUser("openA");
+  const closed = await newUser("closedB");
+  const later = await newUser("laterD");
+  const stranger = await newUser("strangerC");
+  await ready(open, { p_open_to_connect: true });
+  await ready(closed, { p_open_to_connect: false });
+  await ready(later);
+  await ready(stranger);
+  // Contact details: validation, own read-back, no direct table access.
+  assert.equal((await call(open, "set_my_contact", { p_phone: "call me", p_email: "" })).code, "invalid_phone");
+  assert.equal((await call(open, "set_my_contact", { p_phone: "", p_email: "not-an-email" })).code, "invalid_email");
+  assert.equal((await call(open, "set_my_contact", { p_phone: " +1 (215) 555-0101 ", p_email: "Open.A@Example.com" })).ok, true);
+  assert.deepEqual(await call(open, "get_my_contact"), { ok: true, phone: "+1 (215) 555-0101", email: "open.a@example.com" });
+  assert.equal((await call(closed, "set_my_contact", { p_phone: "215 555 0102", p_email: "closed@example.com" })).ok, true);
+  const { data: direct, error: directErr } = await stranger.client.from("contact_cards").select("*");
+  assert.ok(directErr || (direct ?? []).length === 0, "contact_cards is not readable directly");
+
+  // open + closed study together; open leaves; later arrives after that.
+  const a = await claim(open, "fisher-1-6"); await arrive(open, a.membership.id);
+  const b = await claim(closed, "fisher-1-6"); await arrive(closed, b.membership.id);
+  await call(open, "end_study", { p_request_id: rid(), p_membership_id: a.membership.id });
+  const d = await claim(later, "fisher-1-6"); await arrive(later, d.membership.id);
+  await call(closed, "end_study", { p_request_id: rid(), p_membership_id: b.membership.id });
+  await call(later, "end_study", { p_request_id: rid(), p_membership_id: d.membership.id });
+
+  const openLog = await call(open, "get_study_records", { p_limit: 5 }) as unknown as any[];
+  assert.deepEqual(openLog[0].companions.map((c: any) => c.nickname), ["closedB"], "only people seated at the same time");
+  const closedLog = await call(closed, "get_study_records", { p_limit: 5 }) as unknown as any[];
+  assert.deepEqual(closedLog[0].companions.map((c: any) => c.nickname).sort(), ["laterD", "openA"]);
+  const raw = JSON.stringify(closedLog);
+  assert.ok(!raw.includes(open.id) && !raw.includes("555-0101") && !raw.includes(open.username), "log carries no ids or contact details");
+
+  // Closed person's card: name, no contact details, even though they saved some.
+  const closedCard = await call(open, "get_companion_card", { p_member_id: openLog[0].companions[0].member_id });
+  assert.equal(closedCard.card.nickname, "closedB");
+  assert.equal(closedCard.card.open_to_connect, false);
+  assert.equal(closedCard.card.phone, "");
+  assert.equal(closedCard.card.email, "");
+  // Open person's card shows their details to someone who studied with them.
+  const openMember = closedLog[0].companions.find((c: any) => c.nickname === "openA").member_id;
+  const openCard = await call(closed, "get_companion_card", { p_member_id: openMember });
+  assert.equal(openCard.card.open_to_connect, true);
+  assert.equal(openCard.card.phone, "+1 (215) 555-0101");
+  assert.equal(openCard.card.email, "open.a@example.com");
+  // Never overlapped, or never at the table: not found.
+  assert.equal((await call(open, "get_companion_card", { p_member_id: d.membership.id })).code, "not_found");
+  assert.equal((await call(stranger, "get_companion_card", { p_member_id: openMember })).code, "not_found");
+  assert.equal((await call(open, "get_companion_card", { p_member_id: a.membership.id })).code, "not_found", "not your own card");
+  // Clearing both fields removes the details everywhere.
+  assert.equal((await call(open, "set_my_contact", { p_phone: "", p_email: "" })).ok, true);
+  const cleared = await call(closed, "get_companion_card", { p_member_id: openMember });
+  assert.equal(cleared.card.open_to_connect, true);
+  assert.equal(cleared.card.phone + cleared.card.email, "");
+});
+
+test("profile photos: own uploads only, shown to table members, removable", async () => {
+  const a = await newUser("photoA");
+  const b = await newUser("photoB");
+  await ready(a); await ready(b);
+  const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9])], { type: "image/jpeg" });
+  const name = () => `${randomUUID().replace(/-/g, "")}.jpg`;
+  const fileA = name();
+  assert.equal((await a.client.storage.from("avatars").upload(fileA, jpeg, { contentType: "image/jpeg" })).error, null);
+  // Bad names and other types are refused.
+  assert.ok((await a.client.storage.from("avatars").upload(`${a.id}/x.jpg`, jpeg, { contentType: "image/jpeg" })).error);
+  assert.ok((await a.client.storage.from("avatars").upload(name(), new Blob(["<svg/>"], { type: "image/svg+xml" }), { contentType: "image/svg+xml" })).error);
+  // B cannot point their profile at A's file, nor delete it.
+  assert.equal((await call(b, "set_avatar", { p_path: fileA })).code, "avatar_not_found");
+  await b.client.storage.from("avatars").remove([fileA]);
+  const set = await call(a, "set_avatar", { p_path: fileA });
+  assert.equal(set.ok, true);
+  assert.equal(set.previous, null);
+  assert.equal((await call(a, "get_my_state")).profile.avatar_path, fileA, "file still there after B's delete attempt");
+  // The public URL serves it.
+  const res = await fetch(a.client.storage.from("avatars").getPublicUrl(fileA).data.publicUrl);
+  assert.equal(res.status, 200);
+  // Table members see A's photo.
+  const c = await claim(a, "fisher-1-8");
+  const t = await tableState(b, "fisher-1-8");
+  assert.equal(t.members[0].avatar_path, fileA);
+  // Stray uploads are capped.
+  const strays = [name(), name(), name()];
+  for (const f of strays) assert.equal((await a.client.storage.from("avatars").upload(f, jpeg, { contentType: "image/jpeg" })).error, null);
+  assert.ok((await a.client.storage.from("avatars").upload(name(), jpeg, { contentType: "image/jpeg" })).error, "fourth stray upload refused");
+  await a.client.storage.from("avatars").remove(strays);
+  // Replace, then remove: previous path is returned so the app can delete it.
+  const fileA2 = name();
+  assert.equal((await a.client.storage.from("avatars").upload(fileA2, jpeg, { contentType: "image/jpeg" })).error, null);
+  assert.equal((await call(a, "set_avatar", { p_path: fileA2 })).previous, fileA);
+  assert.equal((await a.client.storage.from("avatars").remove([fileA])).error, null);
+  const cleared = await call(a, "set_avatar", { p_path: null });
+  assert.equal(cleared.previous, fileA2);
+  assert.equal((await call(a, "get_my_state")).profile.avatar_path, null);
+  await a.client.storage.from("avatars").remove([fileA2]);
+  await call(a, "end_study", { p_request_id: rid(), p_membership_id: c.membership.id });
 });
 
 test("swap: failure keeps the old seat and timer; success records, re-holds and leaves others intact", async () => {

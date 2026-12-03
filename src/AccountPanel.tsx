@@ -5,8 +5,10 @@ import { FLOORS, MODES, SCHOOLS } from "./data";
 import { api } from "./lib/api";
 import type { Lamplight } from "./lib/useLamplight";
 import { enablePush, hasPushSubscription, isStandalone, pushSupported } from "./lib/push";
-import { formatDuration, lampColorFor, messageFor, passwordError, PARTNER_LABELS, REMINDER_MAX_MINUTES, REMINDER_MIN_MINUTES, reminderIntervalError, reminderMinutes, type PreferenceVersion, type StudyRecord } from "./lib/rules";
+import { contactError, formatDuration, lampColorFor, messageFor, passwordError, PARTNER_LABELS, REMINDER_MAX_MINUTES, REMINDER_MIN_MINUTES, reminderIntervalError, reminderMinutes, type Companion, type CompanionCard, type PreferenceVersion, type StudyRecord } from "./lib/rules";
 import { NicknameScreen } from "./AuthScreens";
+import { PixelAvatar } from "./PixelAvatar";
+import { AvatarEditor } from "./AvatarEditor";
 
 function useDialog(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -93,34 +95,163 @@ export function PreferenceHistory({ lp, onClose, onPick }: { lp: Lamplight; onCl
 }
 
 export function StudyLog({ onClose, online }: { onClose: () => void; online: boolean }) {
-  const ref = useDialog(onClose);
+  const [card, setCard] = useState<{ who: Companion; from: HTMLElement } | null>(null);
+  // Escape closes the companion card first, then the log.
+  const ref = useDialog(() => (card ? closeCard() : onClose()));
   const [items, setItems] = useState<StudyRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api.studyRecords().then((r) => (r.data ? setItems(r.data) : setError(messageFor(online ? "network" : "offline"))));
   }, [online]);
+  function closeCard() {
+    card?.from.focus({ preventScroll: true });
+    setCard(null);
+  }
+  return (
+    <>
+      {createPortal(
+        <div className="modal-backdrop" onClick={onClose}>
+          <div ref={ref} className="parchment lp-sheet" role="dialog" aria-modal="true" aria-labelledby="log-title" onClick={(e) => e.stopPropagation()}>
+            <button className="panel-close" aria-label="Close study log" onClick={onClose}><PixelIcon name="close" /></button>
+            <div className="eyebrow">ONLY YOU CAN SEE THIS</div>
+            <h2 id="log-title">Your study log</h2>
+            {items?.some((r) => r.companions?.length) && <p className="lp-muted">Tap a name to see who you studied with.</p>}
+            {error && <p className="auth-error" role="alert">{error}</p>}
+            {!items && !error && <p className="lp-muted">Opening the register…</p>}
+            {items?.length === 0 && <p className="lp-muted">Finished sessions will appear here.</p>}
+            <ol className="lp-list">
+              {items?.map((r) => (
+                <li key={r.id} className="lp-record">
+                  <time dateTime={r.started_at}>{dateFormat.format(new Date(r.started_at))}</time>
+                  <strong>{formatDuration(r.duration_seconds)}</strong>
+                  <small>{r.library_name} · {floorName(r.floor)} · {r.area}</small>
+                  {r.companions?.length ? (
+                    <div className="lp-companions">
+                      <span>With</span>
+                      {r.companions.map((c) => (
+                        <button key={c.member_id} type="button" className="lp-companion" aria-label={`${c.nickname}: see their card`}
+                          onClick={(e) => setCard({ who: c, from: e.currentTarget })}>
+                          <PixelAvatar nickname={c.nickname} color={c.lamp_color} path={c.avatar_path} />{c.nickname}
+                        </button>
+                      ))}
+                    </div>
+                  ) : <small>On your own</small>}
+                  {r.end_reason === "swapped" && <small>Ended by changing tables</small>}
+                  {r.end_requested_at && Math.abs(Date.parse(r.synced_at) - Date.parse(r.end_requested_at)) > 60_000 && (
+                    <small>Ended {dateFormat.format(new Date(r.ended_at))} · synced {dateFormat.format(new Date(r.synced_at))}</small>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>,
+        document.body,
+      )}
+      {card && <CompanionDialog who={card.who} online={online} onClose={closeCard} />}
+    </>
+  );
+}
+
+/** A study-log companion: avatar always; contact details only if they chose “Connect later: Yes” that session. */
+function CompanionDialog({ who, online, onClose }: { who: Companion; online: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [card, setCard] = useState<CompanionCard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>(".panel-close")?.focus();
+    let live = true;
+    api.companionCard(who.member_id).then((r) => {
+      if (!live) return;
+      if (r.ok) setCard(r.card);
+      else setError(messageFor(r.code === "not_found" ? undefined : online ? r.code : "offline"));
+    });
+    return () => { live = false; };
+  }, [who.member_id, online]);
+  const name = card?.nickname ?? who.nickname;
+  const school = card ? SCHOOLS.find((s) => s.id === card.school_group_id)?.name : undefined;
+  const hasContact = !!(card?.phone || card?.email);
+  return createPortal(
+    <div className="modal-backdrop companion-backdrop" onClick={onClose}>
+      <div ref={ref} className="parchment lp-sheet companion-card" role="dialog" aria-modal="true" aria-labelledby="companion-title" onClick={(e) => e.stopPropagation()}>
+        <button className="panel-close" aria-label="Close" onClick={onClose}><PixelIcon name="close" /></button>
+        <div className="eyebrow">STUDIED WITH YOU</div>
+        <div className="companion-head">
+          <PixelAvatar nickname={name} color={card?.lamp_color ?? who.lamp_color} path={card ? card.avatar_path : who.avatar_path} />
+          <div>
+            <h2 id="companion-title">{name}</h2>
+            {card && (card.major || school) && <small>{[card.major, school].filter(Boolean).join(" · ")}</small>}
+          </div>
+        </div>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        {!card && !error && <p className="lp-muted">Finding their card…</p>}
+        {card && !card.open_to_connect && (
+          <div className="companion-status closed">
+            <strong>Not open to connecting</strong>
+            <p>{name} chose not to share contact details from this session.</p>
+          </div>
+        )}
+        {card?.open_to_connect && !hasContact && (
+          <div className="companion-status">
+            <strong>Open to connecting</strong>
+            <p>{name} hasn’t added contact details yet.</p>
+          </div>
+        )}
+        {card?.open_to_connect && hasContact && (
+          <div className="companion-status open">
+            <strong>Open to connecting</strong>
+            <dl className="companion-contact">
+              {card.phone && <><dt>Phone</dt><dd><a href={`tel:${card.phone.replace(/[^0-9+]/g, "")}`}>{card.phone}</a></dd></>}
+              {card.email && <><dt>Email</dt><dd><a href={`mailto:${card.email}`}>{card.email}</a></dd></>}
+            </dl>
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Contact details in account settings. Shown only to people you studied with while open to connecting. */
+function ContactSettings({ lp, onClose }: { lp: Lamplight; onClose: () => void }) {
+  const ref = useDialog(onClose);
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    api.myContact().then((r) => {
+      if (r.ok) { setPhone(r.phone); setEmail(r.email); setLoaded(true); }
+      else setStatus({ ok: false, text: messageFor(r.code) });
+    });
+  }, []);
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const problem = contactError(phone, email);
+    if (problem) { setStatus({ ok: false, text: problem }); return; }
+    setBusy(true);
+    const r = await api.setMyContact(phone.trim(), email.trim());
+    setBusy(false);
+    if (!r.ok) { setStatus({ ok: false, text: messageFor(r.code) }); return; }
+    setPhone(r.phone); setEmail(r.email);
+    setStatus({ ok: true, text: r.phone || r.email ? "Saved." : "Removed. Nobody sees any contact details from you." });
+  }
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
-      <div ref={ref} className="parchment lp-sheet" role="dialog" aria-modal="true" aria-labelledby="log-title" onClick={(e) => e.stopPropagation()}>
-        <button className="panel-close" aria-label="Close study log" onClick={onClose}><PixelIcon name="close" /></button>
-        <div className="eyebrow">ONLY YOU CAN SEE THIS</div>
-        <h2 id="log-title">Your study log</h2>
-        {error && <p className="auth-error" role="alert">{error}</p>}
-        {!items && !error && <p className="lp-muted">Opening the register…</p>}
-        {items?.length === 0 && <p className="lp-muted">Finished sessions will appear here.</p>}
-        <ol className="lp-list">
-          {items?.map((r) => (
-            <li key={r.id} className="lp-record">
-              <time dateTime={r.started_at}>{dateFormat.format(new Date(r.started_at))}</time>
-              <strong>{formatDuration(r.duration_seconds)}</strong>
-              <small>{r.library_name} · {floorName(r.floor)} · {r.area}</small>
-              {r.end_reason === "swapped" && <small>Ended by changing tables</small>}
-              {r.end_requested_at && Math.abs(Date.parse(r.synced_at) - Date.parse(r.end_requested_at)) > 60_000 && (
-                <small>Ended {dateFormat.format(new Date(r.ended_at))} · synced {dateFormat.format(new Date(r.synced_at))}</small>
-              )}
-            </li>
-          ))}
-        </ol>
+      <div ref={ref} className="parchment lp-sheet" role="dialog" aria-modal="true" aria-labelledby="contact-title" onClick={(e) => e.stopPropagation()}>
+        <button className="panel-close" aria-label="Close" onClick={onClose}><PixelIcon name="close" /></button>
+        <h2 id="contact-title">Contact details</h2>
+        <p className="lp-muted">Only people you’ve studied with can see these, and only for sessions where you chose “Connect later: Yes”. Leave both blank to share nothing.</p>
+        <form onSubmit={submit} className="lp-password-form">
+          <label className="auth-label" htmlFor="contact-phone">Phone <span className="lp-optional">(optional)</span></label>
+          <input id="contact-phone" className="auth-input" type="tel" autoComplete="tel" inputMode="tel" maxLength={30}
+            value={phone} onChange={(e) => setPhone(e.target.value)} disabled={busy || !loaded} placeholder="+1 215 555 0123" />
+          <label className="auth-label" htmlFor="contact-email">Email <span className="lp-optional">(optional)</span></label>
+          <input id="contact-email" className="auth-input" type="email" autoComplete="email" inputMode="email" maxLength={254}
+            value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy || !loaded} placeholder="you@upenn.edu" />
+          {status && <p className={status.ok ? "lp-muted" : "auth-error"} role="status">{status.text}</p>}
+          <button className="wood-button" type="submit" disabled={busy || !loaded || !lp.online}>{busy ? "Saving…" : "Save contact details"}</button>
+        </form>
       </div>
     </div>,
     document.body,
@@ -230,6 +361,17 @@ export function AccountPanel({ lp, onClose, onHistory, onLog }: { lp: Lamplight;
   const [renaming, setRenaming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [editingContact, setEditingContact] = useState(false);
+  const [editingPhoto, setEditingPhoto] = useState(false);
+  const pref = lp.me?.latest_preference;
+  const myColor = pref ? lampColorFor(pref.school_group_id, pref.major) : undefined;
+  const nickname = lp.me?.profile?.nickname ?? "Reader";
+  const photo = lp.me?.profile?.avatar_path ?? null;
+  if (editingPhoto) {
+    return <AvatarEditor nickname={nickname} color={myColor} path={photo} online={lp.online}
+      onClose={() => setEditingPhoto(false)} onSaved={() => { void lp.actions.refresh(); setEditingPhoto(false); }} />;
+  }
+  if (editingContact) return <ContactSettings lp={lp} onClose={() => setEditingContact(false)} />;
   if (changingPassword) return <ChangePassword lp={lp} onClose={() => setChangingPassword(false)} />;
   if (renaming) {
     return createPortal(
@@ -246,11 +388,18 @@ export function AccountPanel({ lp, onClose, onHistory, onLog }: { lp: Lamplight;
       <div ref={ref} className="parchment lp-sheet" role="dialog" aria-modal="true" aria-labelledby="account-title" onClick={(e) => e.stopPropagation()}>
         <button className="panel-close" aria-label="Close your library card" onClick={onClose}><PixelIcon name="close" /></button>
         <div className="eyebrow">YOUR LIBRARY CARD</div>
-        <h2 id="account-title">{lp.me?.profile?.nickname ?? "Reader"}</h2>
+        <div className="account-identity">
+          <button type="button" className="account-photo" disabled={!lp.online} aria-label={photo ? "Change profile photo" : "Add a profile photo"} onClick={() => setEditingPhoto(true)}>
+            <PixelAvatar nickname={nickname} color={myColor} path={photo} />
+            <span className="account-photo-badge" aria-hidden="true">{photo ? "Edit" : "+ Photo"}</span>
+          </button>
+          <h2 id="account-title">{nickname}</h2>
+        </div>
         <p className="lp-muted">Signed in as <strong>{lp.username ?? "your account"}</strong>. Only you see your username.</p>
         <div className="lp-actions">
           <button className="text-button" disabled={!lp.online} onClick={() => setRenaming(true)}>Change nickname <PixelIcon name="arrow" /></button>
           <button className="text-button" disabled={!lp.online} onClick={() => setChangingPassword(true)}>Change password <PixelIcon name="arrow" /></button>
+          <button className="text-button" disabled={!lp.online} onClick={() => setEditingContact(true)}>Contact details <PixelIcon name="arrow" /></button>
           <button className="text-button" onClick={onHistory}>Past preferences <PixelIcon name="book" /></button>
           <button className="text-button" onClick={onLog}>Study log <PixelIcon name="book" /></button>
         </div>
