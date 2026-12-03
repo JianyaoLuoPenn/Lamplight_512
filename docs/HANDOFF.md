@@ -245,3 +245,13 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 ## 11. 下一位助手接手指令
 
 读 docs/REQUIREMENTS.md 与本文件，`git status` 确认在 feature/multiplayer-pwa 且工作区与 §8 一致。运行 `supabase start`、`pnpm test`、`pnpm typecheck`、`pnpm test:db` 确认基线（应为 25/25、通过、16/16）。不要提交 zip/fisher/fonts 的 LFS 差异；不要对云端执行迁移、推送或部署，除非用户已明确授权。下一步见 §5。
+
+## 2026-12-02 feature/soft-study-company（基于 uu-dev + 最新 feature/multiplayer-pwa，未推送、未合并）
+
+- 用户决定：不在 uu-dev 上改，另开本分支测试队友 PR #1。
+- 人数偏好改为软规则：不匹配的桌子变暗但有空位仍可加入；加入或换桌前弹出醒目提醒（`.company-notice`，标题如 “Someone here prefers a smaller study group”，逐个列出谁选了什么）；只有满桌不能加入。`claim_seat` 本来就只查空位，所以前后端一致，无需改函数。
+- 地图判断亮暗改用已保存的最新偏好（`lp.me.latest_preference`），与 `claim_seat` 一致，不再受未保存的表单影响。
+- 桌子按画面家具类型统一座位：carrel 1、双人书桌 2、小桌 4、长桌 6（`src/fisher.ts` 的 `TableType`）。新迁移 `20261202000100_table_capacity_by_furniture.sql`（只改 capacity 数据），由 `scripts/generate-table-capacity.ts` 生成。**只在本地执行过，云端未执行。**
+- 测试（本地 Supabase 栈）：单测 36/36；typecheck、build 通过；test:db 18/18（新增同类桌容量一致 + carrel 只坐 1 人）；Playwright e2e 通过（Bram 加入 Ada 的 Just me 桌看到提醒并 Join anyway），页面错误 0。
+- 仍沿用 uu-dev：桌灯颜色/亮度只跟开桌的人（与原规则 22 不同，待用户确认）。
+- 上线前需要：用户同意后推送分支、合并到 feature/multiplayer-pwa（会自动部署生产），并对云端执行新迁移（`supabase db push`）。
