@@ -764,26 +764,30 @@ function Navigation({ membership, tables, remainingMs, canAct, busy, onBack, onA
   membership: Membership; tables: ServerTable[]; remainingMs: number; canAct: boolean; busy: boolean;
   onBack: () => void; onArrive: () => void; onCancel: () => void;
 }) {
-  const [view, setView] = useState<MapView>({ zoom: 1, x: 50, y: 50 });
-  const [cancelOpen, setCancelOpen] = useState(false);
   const table = membership.table;
   const floor = table?.floor ?? 1;
+  // 2026-12-03 redesign: the map fills the screen, zoomed in around your table so it is easy to spot;
+  // the arrow alone marks your table (no box). Pinch or drag to look around.
+  const NAV_ZOOM = 2.2;
+  const centre = (v: number) => Math.min(100 - 50 / NAV_ZOOM, Math.max(50 / NAV_ZOOM, v));
+  const [view, setView] = useState<MapView>(() => table ? { zoom: NAV_ZOOM, x: centre(Number(table.x)), y: centre(Number(table.y)) } : { zoom: 1, x: 50, y: 50 });
+  const [cancelOpen, setCancelOpen] = useState(false);
   const places = tables.filter((t) => t.floor === floor).map((t) => tableToPlace(t, { canAct, ownTableId: membership.table_id, myPreference: membership.snapshot.partner_preference }));
-  const lampColor = academicLampColor(membership.snapshot.school_group_id, membership.snapshot.major);
-  return <section className="navigation">
-    <div className="scene-heading"><h1>Your table, in view.</h1><p>{table?.area} · {floorLabel(floor)}</p></div>
-    <button className="text-button nav-back" onClick={onBack}>← BACK TO MAP</button>
-    <div className="navigation-layout"><div>
-      <FisherMap floor={floor} view={view} onViewChange={setView}>{places.map((p) => <TableMarker key={p.id} place={p} zoom={view.zoom} selected={p.id === membership.table_id} />)}
-        {table && <div className="destination-marker v2-destination" aria-label="Your selected table" style={{ left: `${table.x}%`, top: `${table.y}%`, borderColor: lampColor }} />}
-      </FisherMap>
-    </div><div className="navigation-dialogue lp-hold">
+  return <section className="navigation nav-v3">
+    <div className="nav-top">
+      <button className="text-button nav-back" onClick={onBack}>← Back to map</button>
+      <div className="nav-title"><h1>Your table, in view.</h1><p>{table?.area} · {floorLabel(floor)}</p></div>
+    </div>
+    <div className="nav-map">
+      <FisherMap floor={floor} view={view} onViewChange={setView}>{places.map((p) => <TableMarker key={p.id} place={p} zoom={view.zoom} selected={p.id === membership.table_id} />)}</FisherMap>
+    </div>
+    <div className="parchment nav-card lp-hold">
       <p className="lp-countdown" role="timer" aria-live="off">Seat held for <strong>{formatCountdown(remainingMs)}</strong></p>
-      <p className="lp-fineprint">Tap “I’ve arrived” once you’re sitting at the table. Unconfirmed seats are released after 3 minutes.</p>
+      <p className="lp-fineprint">Tap “I’ve arrived” once you’re at the table. Unconfirmed seats are released after 3 minutes.</p>
       <Button disabled={!canAct || busy || remainingMs <= 0} onClick={onArrive}>{busy ? "Checking in…" : "I’ve arrived"} <PixelIcon name="check" /></Button>
       {!canAct && <p className="lp-notice">{messageFor("offline")}</p>}
-      <button className="text-button" disabled={!canAct || busy} onClick={() => setCancelOpen(true)}>Release my seat</button>
-    </div></div>
+      <button className="text-button nav-release" disabled={!canAct || busy} onClick={() => setCancelOpen(true)}>Release my seat</button>
+    </div>
     {cancelOpen && <SessionConfirmation title="Release your held seat?" description="Your seat goes back to the library so someone else can use it."
       keepText="Keep my seat" confirmText="Release seat" onKeep={() => setCancelOpen(false)} onEnd={() => { setCancelOpen(false); onCancel(); }} />}
   </section>;
