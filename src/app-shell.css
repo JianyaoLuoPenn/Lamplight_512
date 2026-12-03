@@ -70,3 +70,21 @@ body .app.scene-navigation .nav-card .nav-release { min-height: 36px; font-size:
   body .app.scene-navigation .nav-title h1 { font-size: 32px; }
   body .app.scene-navigation .navigation.nav-v3 { gap: 12px; padding-top: 10px; }
 }
+
+/* ---- "Match found" screen (2026-12-03): one screen, card fully visible. ----
+   The desk picture scales to the height left between the heading and the card; the decorative
+   chapter footer (which overlapped the card) is hidden here. */
+body .app.scene-matched > .site-footer { display: none; }
+body .app.scene-matched .matched-screen {
+  height: 100%; min-height: 0; overflow: hidden; container-type: size;
+  display: flex; flex-direction: column; align-items: center; padding-bottom: 12px;
+}
+body .app.scene-matched .matched-screen .scene-heading { flex-shrink: 0; padding-top: 10px; }
+body .app.scene-matched .matched-screen .connection-world {
+  flex: none; position: relative; left: auto; transform: none; margin: 4px auto 0;
+  width: min(700px, calc((100cqh - 345px) * 1.6));
+}
+body .app.scene-matched .matched-screen .connected-dialogue { flex-shrink: 0; margin-top: -18px; }
+@media (min-width: 761px) {
+  body .app.scene-matched .matched-screen .connection-world { width: min(920px, 100cqw, calc((100cqh - 370px) * 1.6)); }
+}

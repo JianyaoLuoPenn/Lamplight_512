@@ -89,7 +89,7 @@ export function StudyRoom({ membership, offset, now, online, ending, onBrowse, o
   const together = members.length > 1;
   return <section className={`study-room ${ending ? "room-ending" : ""}`}>
     <div className="study-room-top"><StudyClock arrivedAt={membership.arrived_at} offset={offset} now={now} together={together} />
-      <div className="table-session-actions"><button className="text-button study-browse-map" disabled={ending} onClick={onBrowse}>Browse Map <PixelIcon name="arrow" /></button></div></div>
+      <div className="table-session-actions"><button className="text-button study-browse-map" disabled={ending} onClick={onBrowse} aria-label="Open the map to browse or change table">Map · Change table <PixelIcon name="arrow" /></button></div></div>
     <div className="study-room-heading"><h1>{together ? "Studying Together" : "Studying Solo"}</h1><p>{MODE_DESCRIPTIONS[s.study_mode_level - 1]}</p>
       {!online && <p className="lp-offline-note" role="status">Offline — your timer keeps running and your seat stays held.</p>}
       {notice}</div>

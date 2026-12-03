@@ -258,3 +258,4 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 演示数据：`scripts/seed-demo.ts`。本地默认（密码 lamplight-demo，会先清空本地座位）；线上模式 `LAMPLIGHT_DEMO_TARGET=production`，只用公开 URL + publishable key，随机密码不入库，从不结束他人座位，遇真实用户占用的桌子跳过；`--leave` 只结束演示用户的座位。
 - 弹窗布局：`src/modal-layout.css`（最后加载）让所有 `.modal-backdrop` 从顶部栏下方开始。
 - 2026-12-02 线上已加入 35 个演示用户（18 张桌，全部 arrived），密码在本机未入库的 `.env.demo-accounts`；真实用户 anvi（fisher-4-9）未受影响。Supabase 注册有频率限制，脚本可重复运行。弹窗布局已在线上用 iPhone 18 Pro / iPad Pro 11 尺寸验证。
+- 2026-12-03 布局：`src/app-shell.css` 让整个应用固定一屏不滚动（弹窗与小屏登录卡片内部可滚动）；导航页重做（全高地图、以自己的桌为中心放大、底部操作卡片）；配对页按剩余高度缩放画面、隐藏页脚；学习页换桌入口改名为 “Map · Change table”。检查方法：Playwright 遍历所有页面，找出被裁掉或超出屏幕的按钮和标题（整页不滚动后不能再用 scrollHeight 判断）。
