@@ -9,7 +9,7 @@ export const FISHER_FLOORS = [
 export function getFisherFloor(id: number) { return FISHER_FLOORS.find(f => f.id === id) ?? FISHER_FLOORS[1]; }
 /**
  * Furniture types drawn in the artwork, each with one fixed seat count (user decision 2026-12-02):
- * carrel = single study booth (1), desk = two chairs side by side (2),
+ * carrel = single study booth or one-chair desk (1), desk = two-chair desk (2),
  * small = small square or short table with chairs on several sides (4), long = long reading table (6).
  */
 export type TableType = 'carrel' | 'desk' | 'small' | 'long';
@@ -18,11 +18,11 @@ export type IllustrativeTablePosition = { x: number; y: number; area: string; ty
 const positions = (points: number[][], area: string, type: TableType): IllustrativeTablePosition[] => points.map(([x, y]) => ({ x, y, area, type }));
 /** Centers of visible furniture in approved artwork, never a claim about actual tables or seating. */
 export const TABLE_POSITIONS: Record<number, IllustrativeTablePosition[]> = {
-  0: [...positions([[53.9,21.8],[61.7,21.8],[53.9,27.7],[61.7,27.7],[53.9,33.5],[61.7,33.5],[53.9,39.4],[61.7,39.4],[53.9,45.2],[61.7,45.2],[53.9,51.2],[61.7,51.2]], 'Illustrated central hall', 'desk'), ...positions([[30.2,62],[30.2,72],[30.2,79]], 'Illustrated room 039', 'long')],
-  1: [...positions([[54.2,11],[60.6,11],[50.5,15.4],[64.5,15.4]], 'Apse', 'small'), ...positions([[53,26.8],[61.6,26.8]], 'Class of 1964 Reading Room', 'small'), ...positions([[53,35.4],[61.4,35.4],[53,50.7],[61.4,50.7]], 'Class of 1964 Reading Room', 'long'), ...positions([[45.6,67.1],[68.3,67.1],[54,74.8],[61.8,74.8],[46.2,82.7],[69,82.7]], 'Illustrated south stacks', 'small')],
-  2: [...positions([[54.8,11.8],[62,11.8],[43.7,21.3],[73,21.3]], 'Illustrated apse', 'small'), ...positions([[71.5,70.1],[77.5,70.1],[71.5,73.4],[77.5,73.4],[71.5,79.9],[77.5,79.9],[71.5,83.2],[77.5,83.2]], 'Illustrated south carrels', 'carrel')],
-  3: [...positions([[42.5,69.6],[53.7,69.6],[42.5,75.8],[53.7,75.8],[42.5,81.1],[53.7,81.1]], 'Illustrated south reading area', 'long'), ...positions([[62.4,68.2],[69.3,68.2],[62.4,72.1],[70.7,72.1],[62.4,76.1],[70.7,76.1],[62.4,80],[70.7,80]], 'Illustrated south carrels', 'carrel')],
-  4: [...positions([[42.3,73.5],[57,73.5],[42.3,81.8],[57,81.8]], 'Illustrated south reading area', 'long'), ...positions([[68,71],[73.6,71],[68,76],[73.6,76],[68,82.7],[73.6,82.7]], 'Illustrated south carrels', 'carrel')],
+  0: [...positions([[53.9,21.8],[61.7,21.8],[53.9,27.7],[61.7,27.7],[53.9,33.5],[61.7,33.5],[53.9,39.4],[61.7,39.4],[53.9,45.2],[61.7,45.2],[53.9,51.2],[61.7,51.2]], 'Illustrated central hall', 'desk'), ...positions([[30.2,62],[30.2,72],[30.2,79]], 'Illustrated room 039', 'long'), ...positions([[51.4,15.3],[55.8,13.7],[60.4,13.6],[64.4,15.6]], 'North apse', 'carrel'), ...positions([[41.3,41]], 'Architectural Archives', 'small'), ...positions([[68,79],[71.2,79]], 'Materials Library', 'desk')],
+  1: [...positions([[54.2,11],[60.6,11],[50.5,15.4],[64.5,15.4]], 'Apse', 'small'), ...positions([[53,26.8],[61.6,26.8]], 'Class of 1964 Reading Room', 'small'), ...positions([[53,35.4],[61.4,35.4],[53,50.7],[61.4,50.7]], 'Class of 1964 Reading Room', 'long'), ...positions([[45.6,67.1],[68.3,67.1],[54,74.8],[61.8,74.8],[46.2,82.7],[69,82.7]], 'Illustrated south stacks', 'small'), ...positions([[69.9,40.9],[69.9,49]], 'East corridor', 'small')],
+  2: [...positions([[54.8,11.8],[62,11.8],[43.7,21.3],[73,21.3]], 'Illustrated apse', 'small'), ...positions([[71.5,70.1],[77.5,70.1],[71.5,73.4],[77.5,73.4],[71.5,79.9],[77.5,79.9],[71.5,83.2],[77.5,83.2]], 'Illustrated south carrels', 'carrel'), ...positions([[53.3,26.6],[63.4,26.6],[53.3,33.6],[63.4,33.6],[53.3,40.5],[63.4,40.5],[53.3,47.8],[63.4,47.8]], 'North reading room', 'desk')],
+  3: [...positions([[42.5,69.6],[53.7,69.6],[42.5,75.8],[53.7,75.8],[42.5,81.1],[53.7,81.1]], 'Illustrated south reading area', 'long'), ...positions([[62.4,68.2],[69.3,68.2],[62.4,72.1],[70.7,72.1],[62.4,76.1],[70.7,76.1],[62.4,80],[70.7,80]], 'Illustrated south carrels', 'carrel'), ...positions([[54.1,13.8]], 'North reading room', 'small'), ...positions([[54.1,21.1],[54.1,28.3],[54.1,39.1],[54.1,47.6]], 'North reading room', 'long')],
+  4: [...positions([[42.3,73.5],[57,73.5],[42.3,81.8],[57,81.8]], 'Illustrated south reading area', 'long'), ...positions([[68,71],[73.6,71],[68,76],[73.6,76],[68,82.7],[73.6,82.7]], 'Illustrated south carrels', 'carrel'), ...positions([[54.3,15.7],[61.4,15.7],[53.9,22.6],[61.5,22.6],[54.6,32.8],[61.5,32.8],[54.3,43.4],[61.5,43.4],[54.4,54],[61.6,54]], 'North reading room', 'small')],
 };
 export const FISHER_ROUTE_VERIFIED = false;
 export const FISHER_MAP_NOTICE = 'Illustrative floor artwork. Table locations and availability are simulated; indoor routes are not verified.';
