@@ -4,11 +4,23 @@
  * backdrop rules in index.css / refinements.css / multiplayer.css.
  * --header-height is set on :root because dialogs are portalled to <body>, outside .app.
  */
-:root { --header-height: 76px; }
+:root {
+  --header-height: 76px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  /* iOS 26 blurs a band just below the status bar / Dynamic Island in standalone web apps. On devices
+     with a top inset, push the header a little further down so its text sits clear of that blur.
+     0px on desktops and devices without a top inset. */
+  --top-gap: min(16px, var(--safe-top));
+}
 @media (max-width: 760px) { :root { --header-height: 66px; } }
 
+body .site-header {
+  padding-top: calc(var(--safe-top) + var(--top-gap));
+  height: calc(var(--header-height) + var(--safe-top) + var(--top-gap));
+}
+
 body .modal-backdrop {
-  --modal-top: calc(var(--header-height) + env(safe-area-inset-top));
+  --modal-top: calc(var(--header-height) + var(--safe-top) + var(--top-gap));
   --modal-max-height: calc(100dvh - var(--modal-top) - 24px - env(safe-area-inset-bottom));
   top: var(--modal-top);
   padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
