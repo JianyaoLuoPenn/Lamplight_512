@@ -246,7 +246,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 
 读 docs/REQUIREMENTS.md 与本文件，`git status` 确认在 feature/multiplayer-pwa 且工作区与 §8 一致。运行 `supabase start`、`pnpm test`、`pnpm typecheck`、`pnpm test:db` 确认基线（应为 25/25、通过、16/16）。不要提交 zip/fisher/fonts 的 LFS 差异；不要对云端执行迁移、推送或部署，除非用户已明确授权。下一步见 §5。
 
-## 2026-12-02 feature/soft-study-company（基于 uu-dev + 最新 feature/multiplayer-pwa，未推送、未合并）
+## 2026-12-02 feature/soft-study-company（基于 uu-dev + 最新 feature/multiplayer-pwa；已快进合并到 feature/multiplayer-pwa 并上线）
 
 - 用户决定：不在 uu-dev 上改，另开本分支测试队友 PR #1。
 - 人数偏好改为软规则：不匹配的桌子变暗但有空位仍可加入；加入或换桌前弹出醒目提醒（`.company-notice`，标题如 “Someone here prefers a smaller study group”，逐个列出谁选了什么）；只有满桌不能加入。`claim_seat` 本来就只查空位，所以前后端一致，无需改函数。
@@ -254,4 +254,5 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 桌子按画面家具类型统一座位：carrel/单人桌 1、双人桌 2、小桌 4，长桌按画上的椅子数 5–8（`src/fisher.ts` 的 `TableType` 和每张长桌的 seats），并补上漏掉的 36 张桌子，共 103 张（30×1、22×2、30×4、3×5、5×6、9×7、4×8）；台灯和箭头已逐张对准桌面。新迁移 `20261202000100_fisher_tables_by_furniture.sql`（upsert study_tables + table_activity，只改数据），由 `scripts/generate-fisher-tables.ts` 生成。**只在本地执行过，云端未执行。**
 - 测试（本地 Supabase 栈）：单测 36/36；typecheck、build 通过；test:db 18/18（新增：数据库 99 张桌与代码一致、同类桌容量一致、carrel 只坐 1 人）；Playwright e2e 通过（Bram 加入 Ada 的 Just me 桌看到提醒并 Join anyway），页面错误 0。
 - 沿用 uu-dev：桌灯颜色/亮度只跟开桌的人，用户已确认接受。
-- 上线前需要：用户同意后推送分支、合并到 feature/multiplayer-pwa（会自动部署生产），并对云端执行新迁移（`supabase db push`）。
+- 已上线（用户授权“测试成功的话就上线到主页”）：云端经 MCP 执行 `20261202000100_fisher_tables_by_furniture` 并把版本号对齐为 20261202000100，云端 103 张桌、容量分布与代码一致；`feature/multiplayer-pwa` 快进到 6fcdf32 并推送，Vercel 生产部署 READY，线上 JS 含新提醒文案，/hello_styles 仍 200。PR #1（uu-dev）因此显示为已合并。线上未注册测试账号。
+- 本地演示数据：`scripts/seed-local-demo.ts`（35 人，仅本地，密码 lamplight-demo）。
