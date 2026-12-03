@@ -16,9 +16,16 @@
 .scene-reception .preference-navigation.form-bottom { position: static; margin-bottom: 0; padding-bottom: 0; background: none; }
 
 /* Picture share — identical on both steps. */
-@media (max-height: 820px) { .scene-reception .reception { grid-template-rows: minmax(0, 0.7fr) minmax(0, 2.3fr); } }
-@media (max-height: 700px) { .scene-reception .reception { grid-template-rows: minmax(0, 0.5fr) minmax(0, 2.5fr); } }
-@media (max-height: 660px) { .scene-reception .reception { grid-template-rows: minmax(0, 0.44fr) minmax(0, 2.56fr); } }
+/* Phones always use the smaller picture share: in the installed app the Dynamic Island, home bar and
+   header gap take ~110px, so the old "tall screen" share left the form ~40px short (2026-12-02). */
+@media (max-height: 820px), (max-width: 600px) { .scene-reception .reception { grid-template-rows: minmax(0, 0.7fr) minmax(0, 2.3fr); } }
+@media (max-height: 700px) { .scene-reception .reception { grid-template-rows: minmax(0, 0.44fr) minmax(0, 2.56fr); } }
+
+/* Everything fits on one screen, so a swipe must not move anything: no page bounce and no inner
+   scroll bounce (user request 2026-12-02). The dialogue keeps overflow:auto only as a fallback. */
+html:has(.app.scene-reception), body:has(.app.scene-reception) { overscroll-behavior: none; }
+.app.scene-reception, .app.scene-reception .scene-content { overflow: hidden; overscroll-behavior: none; }
+.app.scene-reception .reception-dialogue { overscroll-behavior: none; }
 
 /* Title row: title on the left; step counter and "Past preferences" stacked on the right. */
 .app.scene-reception .preference-intro > div { align-items: flex-start; }
