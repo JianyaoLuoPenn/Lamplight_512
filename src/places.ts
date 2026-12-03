@@ -14,9 +14,12 @@ export type FixedTable = {
   capacity: number;
 };
 
-/** Physical capacity follows the furniture type drawn in the artwork (2026-12-02; was every fifth table = 6, else 4). */
-export function tableCapacity(type: TableType) {
-  return TABLE_TYPE_CAPACITY[type];
+/**
+ * Physical capacity follows the furniture drawn in the artwork (2026-12-02; was every fifth table = 6, else 4):
+ * long tables use their own chair count, every other type its type's capacity.
+ */
+export function tableCapacity(type: TableType, seats?: number) {
+  return seats ?? TABLE_TYPE_CAPACITY[type];
 }
 
 /** Fixed Fisher tables at the visible artwork furniture positions. Source for the DB seed migration. */
@@ -29,6 +32,6 @@ export const FISHER_TABLES: FixedTable[] = Object.entries(TABLE_POSITIONS).flatM
     x: p.x,
     y: p.y,
     type: p.type,
-    capacity: tableCapacity(p.type),
+    capacity: tableCapacity(p.type, p.seats),
   })),
 );

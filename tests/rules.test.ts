@@ -34,12 +34,17 @@ test("fixed Fisher tables follow artwork positions; each furniture type has one 
   assert.equal(new Set(FISHER_TABLES.map((t) => t.id)).size, total);
   for (const floor of [0, 1, 2, 3, 4]) {
     const ts = FISHER_TABLES.filter((t) => t.floor === floor);
-    assert.deepEqual(ts.map(({ x, y, area, type }) => ({ x, y, area, type })), TABLE_POSITIONS[floor]);
+    assert.deepEqual(ts.map(({ x, y, area, type }) => ({ x, y, area, type })), TABLE_POSITIONS[floor].map(({ x, y, area, type }) => ({ x, y, area, type })));
   }
-  for (const t of FISHER_TABLES) assert.equal(t.capacity, tableCapacity(t.type), t.id);
-  assert.deepEqual([tableCapacity("carrel"), tableCapacity("desk"), tableCapacity("small"), tableCapacity("long")], [1, 2, 4, 6]);
+  for (const t of FISHER_TABLES) {
+    if (t.type === "long") assert.ok(t.capacity >= 5 && t.capacity <= 8, `${t.id}: long tables use their drawn chair count`);
+    else assert.equal(t.capacity, tableCapacity(t.type), `${t.id}: one capacity per furniture type`);
+  }
+  assert.deepEqual([tableCapacity("carrel"), tableCapacity("desk"), tableCapacity("small")], [1, 2, 4]);
   const count = (type: string) => FISHER_TABLES.filter((t) => t.type === type).length;
-  assert.deepEqual([count("carrel"), count("desk"), count("small"), count("long")], [26, 22, 30, 21]);
+  assert.deepEqual([count("carrel"), count("desk"), count("small"), count("long")], [30, 22, 30, 21]);
+  const seats = (id: string) => FISHER_TABLES.find((t) => t.id === id)!.capacity;
+  assert.deepEqual(["fisher-0-12", "fisher-1-6", "fisher-3-0", "fisher-3-3", "fisher-3-17", "fisher-4-0"].map(seats), [6, 7, 5, 7, 7, 8], "chairs drawn in the artwork");
   const capacities = readFileSync("supabase/migrations/20261202000100_fisher_tables_by_furniture.sql", "utf8");
   for (const t of FISHER_TABLES) assert.ok(capacities.includes(`('${t.id}', 'fisher', ${t.floor}, ${t.positionIndex}, `) && capacities.includes(`, ${t.capacity})`), `tables migration has ${t.id}`);
   const seed = readFileSync("supabase/migrations/20261130000300_seed_fisher.sql", "utf8");

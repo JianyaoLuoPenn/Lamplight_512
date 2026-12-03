@@ -298,7 +298,7 @@ test("RLS: no reading others' private data, no direct writes that bypass RPCs", 
   const cap = await b.client.from("study_tables").update({ capacity: 12 }).eq("id", "fisher-4-3").select();
   assert.ok(cap.error || (cap.data ?? []).length === 0, "cannot change capacity");
   const { data: t } = await admin.from("study_tables").select("capacity").eq("id", "fisher-4-3").single();
-  assert.equal(t!.capacity, 6, "long reading table");
+  assert.equal(t!.capacity, 8, "4F south long table has 8 chairs");
   const exp = await b.client.from("group_members").update({ reserve_expires_at: new Date(Date.now() + 1e9).toISOString() }).eq("user_id", b.id).select();
   assert.ok(exp.error || (exp.data ?? []).length === 0, "cannot extend own hold");
   assert.equal((await call(b, "claim_due_study_reminders")).ok, false, "service-only function denied");
@@ -368,7 +368,7 @@ test("reminders follow each account's own interval in mins", async () => {
 });
 
 test("stress: 5 rounds of 12 accounts racing for one remaining seat on a six-seat table", async () => {
-  const table = "fisher-3-4"; // six seats (long reading table)
+  const table = "fisher-0-13"; // six seats (B39 long table)
   const holders = await Promise.all([1, 2, 3, 4, 5].map((i) => newUser(`hold${i}`)));
   for (const h of holders) { await ready(h); await claim(h, table); }
   const racers = await Promise.all(Array.from({ length: 12 }, (_, i) => newUser(`stress${i}`)));

@@ -251,7 +251,7 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 用户决定：不在 uu-dev 上改，另开本分支测试队友 PR #1。
 - 人数偏好改为软规则：不匹配的桌子变暗但有空位仍可加入；加入或换桌前弹出醒目提醒（`.company-notice`，标题如 “Someone here prefers a smaller study group”，逐个列出谁选了什么）；只有满桌不能加入。`claim_seat` 本来就只查空位，所以前后端一致，无需改函数。
 - 地图判断亮暗改用已保存的最新偏好（`lp.me.latest_preference`），与 `claim_seat` 一致，不再受未保存的表单影响。
-- 桌子按画面家具类型统一座位：carrel/单人桌 1、双人桌 2、小桌 4、长桌 6（`src/fisher.ts` 的 `TableType`），并补上用户指出漏掉的 32 张桌子，共 99 张（26×1、22×2、30×4、21×6）。新迁移 `20261202000100_fisher_tables_by_furniture.sql`（upsert study_tables + table_activity，只改数据），由 `scripts/generate-fisher-tables.ts` 生成。**只在本地执行过，云端未执行。**
+- 桌子按画面家具类型统一座位：carrel/单人桌 1、双人桌 2、小桌 4，长桌按画上的椅子数 5–8（`src/fisher.ts` 的 `TableType` 和每张长桌的 seats），并补上漏掉的 36 张桌子，共 103 张（30×1、22×2、30×4、3×5、5×6、9×7、4×8）；台灯和箭头已逐张对准桌面。新迁移 `20261202000100_fisher_tables_by_furniture.sql`（upsert study_tables + table_activity，只改数据），由 `scripts/generate-fisher-tables.ts` 生成。**只在本地执行过，云端未执行。**
 - 测试（本地 Supabase 栈）：单测 36/36；typecheck、build 通过；test:db 18/18（新增：数据库 99 张桌与代码一致、同类桌容量一致、carrel 只坐 1 人）；Playwright e2e 通过（Bram 加入 Ada 的 Just me 桌看到提醒并 Join anyway），页面错误 0。
 - 沿用 uu-dev：桌灯颜色/亮度只跟开桌的人，用户已确认接受。
 - 上线前需要：用户同意后推送分支、合并到 feature/multiplayer-pwa（会自动部署生产），并对云端执行新迁移（`supabase db push`）。
