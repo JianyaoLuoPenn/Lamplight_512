@@ -199,8 +199,8 @@ test("swap: failure keeps the old seat and timer; success records, re-holds and 
   const arrived = await arrive(a, c.membership.id);
   const m = await claim(mate, "fisher-2-3");
   const mateArrived = await arrive(mate, m.membership.id);
-  // Fill a four-seat target.
-  const full = "fisher-2-5";
+  // Fill a four-seat target (small table).
+  const full = "fisher-1-3";
   const fillers = await Promise.all([1, 2, 3, 4].map((i) => newUser(`fill${i}`)));
   for (const f of fillers) { await ready(f); await claim(f, full); }
   const fail = await claim(a, full, true);
@@ -298,7 +298,7 @@ test("RLS: no reading others' private data, no direct writes that bypass RPCs", 
   const cap = await b.client.from("study_tables").update({ capacity: 12 }).eq("id", "fisher-4-3").select();
   assert.ok(cap.error || (cap.data ?? []).length === 0, "cannot change capacity");
   const { data: t } = await admin.from("study_tables").select("capacity").eq("id", "fisher-4-3").single();
-  assert.equal(t!.capacity, 4);
+  assert.equal(t!.capacity, 6, "long reading table");
   const exp = await b.client.from("group_members").update({ reserve_expires_at: new Date(Date.now() + 1e9).toISOString() }).eq("user_id", b.id).select();
   assert.ok(exp.error || (exp.data ?? []).length === 0, "cannot extend own hold");
   assert.equal((await call(b, "claim_due_study_reminders")).ok, false, "service-only function denied");
@@ -368,7 +368,7 @@ test("reminders follow each account's own interval in mins", async () => {
 });
 
 test("stress: 5 rounds of 12 accounts racing for one remaining seat on a six-seat table", async () => {
-  const table = "fisher-0-4"; // six seats
+  const table = "fisher-3-4"; // six seats (long reading table)
   const holders = await Promise.all([1, 2, 3, 4, 5].map((i) => newUser(`hold${i}`)));
   for (const h of holders) { await ready(h); await claim(h, table); }
   const racers = await Promise.all(Array.from({ length: 12 }, (_, i) => newUser(`stress${i}`)));
@@ -405,4 +405,18 @@ test("cross swaps between two tables at the same time do not deadlock or overboo
   assert.equal((await call(a, "get_study_records") as unknown as any[]).length, 1, "only the arrived session is recorded; reserved holds that move create no record");
   await call(a, "end_study", { p_request_id: rid(), p_membership_id: sa.id });
   await call(b, "end_study", { p_request_id: rid(), p_membership_id: sb.id });
+});
+
+test("every table of the same furniture type has the same capacity", async () => {
+  const { data, error } = await admin.from("study_tables").select("id, capacity").eq("library_id", "fisher");
+  assert.ifError(error);
+  const { FISHER_TABLES } = await import("../../src/places.ts");
+  assert.equal(data!.length, FISHER_TABLES.length);
+  for (const t of FISHER_TABLES) assert.equal(data!.find((r) => r.id === t.id)?.capacity, t.capacity, t.id);
+  const carrel = await newUser("carrel"); const second = await newUser("carrel2");
+  await ready(carrel); await ready(second);
+  const c = await claim(carrel, "fisher-2-7");
+  assert.equal(c.ok, true);
+  assert.equal((await claim(second, "fisher-2-7")).code, "table_full", "a carrel seats one");
+  await call(carrel, "end_study", { p_request_id: rid(), p_membership_id: c.membership.id });
 });

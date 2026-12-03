@@ -1,4 +1,5 @@
-// Generates supabase/migrations/20261130000300_seed_fisher.sql from the artwork
+// Generated the original supabase/migrations/20261130000300_seed_fisher.sql (already applied; capacities are
+// now set by scripts/generate-table-capacity.ts, so do not rerun this to change capacity). From the artwork
 // table positions in src/fisher.ts. Run: node --experimental-strip-types scripts/generate-fisher-seed.ts
 import { writeFileSync } from "node:fs";
 import { FISHER_TABLES, FISHER_LIBRARY } from "../src/places.ts";

@@ -27,17 +27,21 @@ test("production code has no simulated world, demo users or extra libraries", ()
   }
 });
 
-test("fixed Fisher tables follow artwork positions and keep 4- and 6-seat furniture", () => {
+test("fixed Fisher tables follow artwork positions; each furniture type has one capacity", () => {
   assert.equal(FISHER_LIBRARY.id, "fisher");
   const total = Object.values(TABLE_POSITIONS).reduce((n, p) => n + p.length, 0);
   assert.equal(FISHER_TABLES.length, total);
   assert.equal(new Set(FISHER_TABLES.map((t) => t.id)).size, total);
   for (const floor of [0, 1, 2, 3, 4]) {
     const ts = FISHER_TABLES.filter((t) => t.floor === floor);
-    assert.deepEqual(ts.map(({ x, y, area }) => ({ x, y, area })), TABLE_POSITIONS[floor]);
-    assert.ok(ts.some((t) => t.capacity === 6) && ts.some((t) => t.capacity === 4));
+    assert.deepEqual(ts.map(({ x, y, area, type }) => ({ x, y, area, type })), TABLE_POSITIONS[floor]);
   }
-  assert.equal(tableCapacity(4), 6); assert.equal(tableCapacity(3), 4);
+  for (const t of FISHER_TABLES) assert.equal(t.capacity, tableCapacity(t.type), t.id);
+  assert.deepEqual([tableCapacity("carrel"), tableCapacity("desk"), tableCapacity("small"), tableCapacity("long")], [1, 2, 4, 6]);
+  const count = (type: string) => FISHER_TABLES.filter((t) => t.type === type).length;
+  assert.deepEqual([count("carrel"), count("desk"), count("small"), count("long")], [22, 12, 16, 17]);
+  const capacities = readFileSync("supabase/migrations/20261202000100_table_capacity_by_furniture.sql", "utf8");
+  for (const t of FISHER_TABLES) assert.ok(capacities.includes(`when '${t.id}' then ${t.capacity}\n`), `capacity migration has ${t.id}`);
   const seed = readFileSync("supabase/migrations/20261130000300_seed_fisher.sql", "utf8");
   for (const t of FISHER_TABLES) assert.ok(seed.includes(`('${t.id}', 'fisher', ${t.floor}, ${t.positionIndex},`), `seed has ${t.id}`);
   assert.ok(!/group_members|profiles/.test(seed.replace(/--.*$/gm, "")), "seed contains places only, never members");

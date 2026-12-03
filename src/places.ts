@@ -1,4 +1,4 @@
-import { TABLE_POSITIONS } from "./fisher.ts";
+import { TABLE_POSITIONS, TABLE_TYPE_CAPACITY, type TableType } from "./fisher.ts";
 
 /** The only library open in the first release. Other libraries are intentionally not listed. */
 export const FISHER_LIBRARY = { id: "fisher", name: "Fisher Fine Arts Library" } as const;
@@ -10,12 +10,13 @@ export type FixedTable = {
   area: string;
   x: number;
   y: number;
+  type: TableType;
   capacity: number;
 };
 
-/** Physical capacity keeps the original furniture rule: every fifth table seats six, the rest four. */
-export function tableCapacity(positionIndex: number) {
-  return positionIndex % 5 === 4 ? 6 : 4;
+/** Physical capacity follows the furniture type drawn in the artwork (2026-12-02; was every fifth table = 6, else 4). */
+export function tableCapacity(type: TableType) {
+  return TABLE_TYPE_CAPACITY[type];
 }
 
 /** Fixed Fisher tables at the visible artwork furniture positions. Source for the DB seed migration. */
@@ -27,6 +28,7 @@ export const FISHER_TABLES: FixedTable[] = Object.entries(TABLE_POSITIONS).flatM
     area: p.area,
     x: p.x,
     y: p.y,
-    capacity: tableCapacity(i),
+    type: p.type,
+    capacity: tableCapacity(p.type),
   })),
 );
