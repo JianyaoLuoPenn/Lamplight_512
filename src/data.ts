@@ -168,7 +168,7 @@ export type Place = {
   schoolGroupId: string; major: string; currentCourse: string; studyModeLevel: number;
   groupId?: string; members?: number; capacity?: number; availableSeats?: number;
   affiliation?: string; isOwn?: boolean; joinable?: boolean; fullReason?: string;
-  /** Lit on the map: open to the viewer's partner preference (independent of being online). */
+  /** Lit on the map: study company fits (independent of being online). Dark tables with free seats can still be joined after a reminder. */
   openToMe?: boolean; closedReason?: string;
   occupants?: {
     id: string; schoolGroupId: string; major: string; currentCourse?: string; studyModeLevel: number; social: boolean;

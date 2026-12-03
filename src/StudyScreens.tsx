@@ -27,8 +27,9 @@ export function StudyClock({ arrivedAt, offset, now, together = false, frozenAt 
 }
 
 export function SessionConfirmation({ onKeep, onEnd, title = "Ready to end your study session?", description,
-  confirmText = "Finish Studying", keepText = "Keep Studying", busy = false }: {
+  confirmText = "Finish Studying", keepText = "Keep Studying", busy = false, className = "", icon = "book", children }: {
   onKeep: () => void; onEnd: () => void; title?: string; description?: string; confirmText?: string; keepText?: string; busy?: boolean;
+  className?: string; icon?: Parameters<typeof PixelIcon>[0]["name"]; children?: ReactNode;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -50,10 +51,11 @@ export function SessionConfirmation({ onKeep, onEnd, title = "Ready to end your 
   }, []);
   return createPortal(
     <div className="modal-backdrop">
-      <div ref={ref} className="parchment exit-confirmation" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <PixelIcon name="book" />
+      <div ref={ref} className={`parchment exit-confirmation ${className}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <PixelIcon name={icon} />
         <h2 id={titleId}>{title}</h2>
         {description && <p>{description}</p>}
+        {children}
         <button className="wood-button" onClick={onKeep} disabled={busy}>{keepText}</button>
         <button className="text-button" onClick={onEnd} disabled={busy}>{busy ? "One moment…" : confirmText}</button>
       </div>

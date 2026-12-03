@@ -59,6 +59,12 @@ log("B sees members:", (await B.page.locator(".lp-member").allInnerTexts()).map(
 log("B notices:", await B.page.locator(".lp-notice").allInnerTexts());
 await B.page.screenshot({ path: OUT + "Bram-05-details-before-join.png", fullPage: false });
 await B.page.getByRole("button", { name: /Join this table/ }).click();
+// Ada chose "Just me": Bram (multiple) can still join, after a study-company reminder.
+await B.page.waitForSelector(".company-notice");
+log("B reminder:", (await B.page.locator(".company-notice").innerText()).replace(/\n+/g, " | "));
+if (!/Ada chose “Just me”/.test(await B.page.locator(".company-notice").innerText())) throw new Error("reminder should name Ada's Just me");
+await B.page.screenshot({ path: OUT + "Bram-05b-company-reminder.png" });
+await B.page.getByRole("button", { name: "Join anyway" }).click();
 await B.page.waitForSelector(".lp-countdown");
 
 await A.page.getByRole("button", { name: /I’ve arrived/ }).click();

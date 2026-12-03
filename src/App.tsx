@@ -22,7 +22,7 @@ import {
   AVAILABILITY_NOTICE, CROWDING_NOTICE, DISCLOSURE_NOTICE, SOLO_NOTICE, PARTNER_LABELS,
   completedIntervals, crowdingWarning, floorFreeSeats, formatCountdown, hasSoloMember, inAppReminderHour, lampColorFor, reminderMessage, reminderMinutes,
   messageFor, pendingEndAppliesTo, reservationRemainingMs, tableOccupancy, tableToPlace, versionToPreferences,
-  partnerPreferenceFromSize, tableAccess, type Membership, type PreferenceVersion, type ServerTable,
+  partnerPreferenceFromSize, tableAccess, type CompanyNotice, type Membership, type PartnerPreference, type PreferenceVersion, type ServerTable,
 } from "./lib/rules";
 import "./v2.css";
 
@@ -370,6 +370,7 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
 
         {scene === "map" && (
           <Discovery tables={tables} loaded={!!library} preferences={preferences} floor={floor}
+            myPreference={lp.me?.latest_preference?.partner_preference ?? partnerPreferenceFromSize(preferences.maxGroupSize)}
             setFloor={(f) => { setFloorState(f); }} membership={membership} canAct={canAct} busy={busy}
             now={now} offset={lp.offset} memory={memory} onMemoryChange={updateMemory}
             onClaim={(t, swap) => void claim(t, swap)}
@@ -413,10 +414,10 @@ function LamplightApp({ lp }: { lp: Lamplight }) {
             <div className="eyebrow">A NOTE BETWEEN THE PAGES</div>
             <h2 id="guide-title">Welcome to your field guide.</h2>
             <p>Lamplight helps you find compatible study company at Fisher Fine Arts Library. Follow the light, at your own pace.</p>
-            <div className="guide-row"><Lamp /><div><strong>Lit tables are open to you.</strong>
-              <p>Dark tables are full or don’t match your partner preference — you can still tap them to look. Joining needs no approval. Tap a table to see each person’s lamp, nickname and preferences for this session before you join.</p></div></div>
+            <div className="guide-row"><Lamp /><div><strong>Lit tables fit your study company.</strong>
+              <p>Dark tables are full, or someone there wants a different group size. You can still join a dark table with a free seat: Lamplight reminds you first. Joining needs no approval. Tap a table to see each person’s lamp, nickname and preferences for this session before you join.</p></div></div>
             <div className="guide-row"><StudyTable /><div><strong>An empty table has no lamp.</strong>
-              <p>Start a group there. Who can join you follows your partner preference: nobody if you chose Just me, one person who also wants one study partner, or others who want multiple study partners. Sharing a table never means you’ve agreed to chat.</p></div></div>
+              <p>Start a group there. Others may still take the free seats, even if you prefer to study alone. Your table stays lit only for people whose study company fits yours, and anyone else is reminded of your choice before joining. Sharing a table never means you’ve agreed to chat.</p></div></div>
             <div className="guide-row"><PixelIcon name="spark" /><div><strong>Three minutes to sit down.</strong>
               <p>Joining holds a seat for 3 minutes. Tap “I’ve arrived” at the table to start your timer, or the seat is released.</p></div></div>
             <div className="guide-row"><PixelIcon name="leaf" /><div><strong>Quiet comes first.</strong>
@@ -553,7 +554,7 @@ function TableLamps({ place, on = true }: { place: Place; on?: boolean }) {
 
 /**
  * Map marker: overview only (lamp, occupancy). Personal details live in the table dialog.
- * Lit = open to you (free seats + partner preferences); dark = full or not open to you.
+ * Lit = free seats and the study company fits; dark = full, or a different group size (still joinable).
  * Lamp brightness = discussion level of the person who started the table.
  */
 function TableMarker({ place, selected = false, zoom = 1, onSelect }: {
@@ -577,7 +578,7 @@ function TableMarker({ place, selected = false, zoom = 1, onSelect }: {
     const rect = element.getBoundingClientRect();
     setPreview({ left: Math.max(8, Math.min(window.innerWidth - 248, rect.left + rect.width / 2 - 120)), top: Math.max(8, Math.min(window.innerHeight - 160, rect.bottom + 12)) });
   }
-  const status = place.isOwn ? "your table" : open ? "open to you" : `not open to you: ${place.closedReason ?? "No seats available"}`;
+  const status = place.isOwn ? "your table" : open ? "lit, fits your study company" : full ? "full" : `dark, you can still join: ${place.closedReason}`;
   return <><button className={`map-place v2-table ${occupied ? "partner" : "seat"} ${open ? "table-open" : "table-closed"} ${place.isOwn ? "own-table" : ""} ${selected ? "selected" : ""}`}
     data-table-id={place.id} data-full={full} data-open={open} data-level={level}
     aria-describedby={preview ? tooltipId : undefined}
@@ -592,25 +593,27 @@ function TableMarker({ place, selected = false, zoom = 1, onSelect }: {
     {zoom >= 4 && <span className="table-occupancy">{place.members ?? 0}/{place.capacity ?? 4}{full ? " · FULL" : ""}</span>}
     {(selected || place.isOwn) && <span className="selection-arrow">▼</span>}
   </button>{preview && createPortal(<div className="lamp-table-preview" role="tooltip" id={tooltipId} onPointerEnter={keepPreview} onPointerLeave={closePreview} style={{ ...preview, maxHeight: `calc(100dvh - ${preview.top + 8}px)` }}>
-    <div className="preview-heading"><strong>{place.area}</strong><span>{place.isOwn ? "Your table" : full ? "Full" : !open ? "Not open to you" : occupied ? "Open to you" : "Empty table"}</span></div>
+    <div className="preview-heading"><strong>{place.area}</strong><span>{place.isOwn ? "Your table" : full ? "Full" : !open ? "Different group size" : occupied ? "Fits you" : "Empty table"}</span></div>
     <p>{place.members ?? 0}/{place.capacity ?? 4} seats taken · {place.availableSeats ?? 0} free</p>
-    {!open && !full && place.closedReason && <p>{place.closedReason}</p>}
-    <small className="preview-key">Tap for details · Lit = open to you · Dark = full or not open · Brighter lamp = more discussion</small>
+    {!open && !full && place.closedReason && <p>{place.closedReason} You can still join.</p>}
+    <small className="preview-key">Tap for details · Lit = fits your study company · Dark = full or a different group size · Brighter lamp = more discussion</small>
   </div>, document.body)}</>;
 }
 
 // 2026-12-02 (uu-dev): the "You chose …: Empty tables …" line under the legend was removed at the user's request.
 function MapAccessKey() {
   return <div className="map-access-key" role="note">
-    <span className="key-item"><i className="key-swatch key-lit" aria-hidden="true" />Lit: open to you</span>
-    <span className="key-item"><i className="key-swatch key-dark" aria-hidden="true" />Dark: full or not open</span>
+    <span className="key-item"><i className="key-swatch key-lit" aria-hidden="true" />Lit: fits your study company</span>
+    <span className="key-item"><i className="key-swatch key-dark" aria-hidden="true" />Dark: full, or a different group size</span>
   </div>;
 }
 
 type MapMemory = { view: MapView; selectedId: string | null };
 
-function Discovery({ tables, loaded, preferences, floor, setFloor, membership, canAct, busy, now, offset, memory, onMemoryChange, onClaim, onReturn, onLeave, onEdit }: {
+function Discovery({ tables, loaded, preferences, myPreference, floor, setFloor, membership, canAct, busy, now, offset, memory, onMemoryChange, onClaim, onReturn, onLeave, onEdit }: {
   tables: ServerTable[]; loaded: boolean; preferences: Preferences; floor: number; setFloor: (floor: number) => void;
+  /** The saved study company (what the server stores on your seat), not unsaved form edits. */
+  myPreference: PartnerPreference;
   membership: Membership | null; canAct: boolean; busy: boolean; now: number; offset: number;
   memory: MapMemory; onMemoryChange: (patch: Partial<MapMemory>) => void;
   onClaim: (table: ServerTable, swap: boolean) => void; onReturn: () => void; onLeave: () => void; onEdit: () => void;
@@ -618,9 +621,9 @@ function Discovery({ tables, loaded, preferences, floor, setFloor, membership, c
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [swapTarget, setSwapTarget] = useState<ServerTable | null>(null);
+  const [companyCheck, setCompanyCheck] = useState<{ table: ServerTable; swap: boolean; notice: CompanyNotice } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const floorTables = useMemo(() => tables.filter((t) => t.floor === floor), [tables, floor]);
-  const myPreference = partnerPreferenceFromSize(preferences.maxGroupSize);
   const places = useMemo(() => floorTables.map((t) => tableToPlace(t, { canAct, ownTableId: membership?.table_id ?? null, myPreference })), [floorTables, canAct, membership?.table_id, myPreference]);
   const selected = floorTables.find((t) => t.id === memory.selectedId);
   useEffect(() => {
@@ -669,10 +672,10 @@ function Discovery({ tables, loaded, preferences, floor, setFloor, membership, c
       {selected && detailsOpen && <div className="modal-backdrop" onClick={() => setDetailsOpen(false)}>
         <aside className="discovery-aside" onClick={(event) => event.stopPropagation()}>
           <div ref={panel} className="parchment partner-panel v2-details lp-details" role="dialog" aria-modal="true" aria-label="Table details">
-            <TableDetails table={selected} preferences={preferences} membership={membership} canAct={canAct} busy={busy}
+            <TableDetails table={selected} preferences={preferences} myPreference={myPreference} membership={membership} canAct={canAct} busy={busy}
               onClose={() => setDetailsOpen(false)} onReturn={onReturn}
-              onClaim={(t) => { setDetailsOpen(false); onClaim(t, false); }}
-              onSwap={(t) => { setDetailsOpen(false); setSwapTarget(t); }} />
+              onClaim={(t, notice) => { setDetailsOpen(false); if (notice) setCompanyCheck({ table: t, swap: false, notice }); else onClaim(t, false); }}
+              onSwap={(t, notice) => { setDetailsOpen(false); if (notice) setCompanyCheck({ table: t, swap: true, notice }); else setSwapTarget(t); }} />
           </div></aside></div>}
     </div>
     {leaveOpen && <SessionConfirmation title="Release your held seat?" description="Your seat goes back to the library so someone else can use it."
@@ -683,12 +686,23 @@ function Discovery({ tables, loaded, preferences, floor, setFloor, membership, c
         : `Your held seat moves to ${swapTarget.area} · ${floorLabel(swapTarget.floor)} with a fresh 3-minute hold. If that table fills first, nothing changes.`}
       keepText="Stay where I am" confirmText={membership?.status === "arrived" ? "End session and move" : "Move my seat"}
       onKeep={() => setSwapTarget(null)} onEnd={() => { const t = swapTarget; setSwapTarget(null); onClaim(t, true); }} />}
+    {companyCheck && <SessionConfirmation className="company-notice" icon="seat" title={companyCheck.notice.title}
+      keepText="Find another table" confirmText={companyCheck.swap ? "Move here anyway" : "Join anyway"}
+      onKeep={() => { setCompanyCheck(null); setDetailsOpen(true); }}
+      onEnd={() => { const { table, swap } = companyCheck; setCompanyCheck(null); if (swap) setSwapTarget(table); else onClaim(table, false); }}>
+      <ul className="company-notice-lines">{companyCheck.notice.lines.map((line) => <li key={line}>{line}</li>)}</ul>
+      <p>{companyCheck.notice.kind === "others_want_fewer"
+        ? "You can still join: the seat is free and no one needs to approve. Please respect their space. Sharing a table isn’t an invitation to chat."
+        : "You can still join, or find a table that fits better."}</p>
+    </SessionConfirmation>}
   </section>;
 }
 
-function TableDetails({ table, preferences, membership, canAct, busy, onClose, onReturn, onClaim, onSwap }: {
-  table: ServerTable; preferences: Preferences; membership: Membership | null; canAct: boolean; busy: boolean;
-  onClose: () => void; onReturn: () => void; onClaim: (t: ServerTable) => void; onSwap: (t: ServerTable) => void;
+function TableDetails({ table, preferences, myPreference, membership, canAct, busy, onClose, onReturn, onClaim, onSwap }: {
+  table: ServerTable; preferences: Preferences; myPreference: PartnerPreference; membership: Membership | null; canAct: boolean; busy: boolean;
+  onClose: () => void; onReturn: () => void;
+  /** notice set = the table is not lit for you; the caller shows a reminder before joining. */
+  onClaim: (t: ServerTable, notice: CompanyNotice | null) => void; onSwap: (t: ServerTable, notice: CompanyNotice | null) => void;
 }) {
   const { occupied, capacity, free } = tableOccupancy(table);
   const own = membership?.table_id === table.id;
@@ -698,8 +712,8 @@ function TableDetails({ table, preferences, membership, canAct, busy, onClose, o
   const solo = hasSoloMember(table.members);
   const avgLevel = others.length ? Math.round(others.reduce((s, m) => s + m.study_mode_level, 0) / others.length) : null;
   const full = free === 0 && !own;
-  const access = own ? { open: true, reason: null } : tableAccess(table, partnerPreferenceFromSize(preferences.maxGroupSize));
-  const closed = !access.open && !full;
+  const access = own ? null : tableAccess(table, myPreference);
+  const notice = access?.notice ?? null;
   return <>
     <button className="text-button back-to-map" onClick={onClose}>← BACK TO MAP</button>
     <div className="eyebrow">{occupied ? "ONE TABLE. A SHARED CHAPTER." : "A CORNER TO CALL YOUR OWN"}</div>
@@ -724,17 +738,17 @@ function TableDetails({ table, preferences, membership, canAct, busy, onClose, o
       </li>)}
     </ul>}
     {avgLevel !== null && !own && <div className={`compatibility-label ${Math.abs(avgLevel - preferences.studyModeLevel) <= 1 ? "match" : "different"}`}>{matchReason(preferences.studyModeLevel, avgLevel)}</div>}
-    {avgLevel !== null && !own && <p className="match-explanation">Match labels are a suggestion only. Whether you can join depends on free seats and partner preferences.</p>}
-    {closed && <p className="lp-notice lp-closed-reason" role="status">Not open to you. {access.reason}</p>}
-    {crowded && <p className="lp-notice">{CROWDING_NOTICE}</p>}
+    {avgLevel !== null && !own && <p className="match-explanation">Match labels are a suggestion only. Any table with a free seat can be joined.</p>}
+    {notice && <div className="lp-notice lp-company-notice" role="status"><strong>{notice.title}</strong>{notice.lines.map((line) => <span key={line}>{line}</span>)}</div>}
+    {crowded && !notice && <p className="lp-notice">{CROWDING_NOTICE}</p>}
     {solo && !own && <p className="lp-notice">{SOLO_NOTICE}</p>}
     <p className="lp-fineprint">{AVAILABILITY_NOTICE}</p>
     {own ? <Button onClick={onReturn}>{membership?.status === "arrived" ? "Return to your study session" : "Return to your table"} <PixelIcon name="arrow" /></Button>
       : <>
-        {access.open && <p className="lp-fineprint lp-disclosure">{DISCLOSURE_NOTICE}</p>}
+        {!full && <p className="lp-fineprint lp-disclosure">{DISCLOSURE_NOTICE}</p>}
         {!canAct && <p className="lp-notice">{messageFor("offline")}</p>}
-        {membership ? <Button disabled={!access.open || !canAct || busy} onClick={() => onSwap(table)}>{full ? "No seats free" : closed ? "Not open to you" : "Move to this table"} <PixelIcon name="arrow" /></Button>
-          : <Button disabled={!access.open || !canAct || busy} onClick={() => onClaim(table)}>{full ? "No seats free" : closed ? "Not open to you" : occupied ? "Join this table" : "Start a table here"} <PixelIcon name="arrow" /></Button>}
+        {membership ? <Button disabled={full || !canAct || busy} onClick={() => onSwap(table, notice)}>{full ? "No seats free" : "Move to this table"} <PixelIcon name="arrow" /></Button>
+          : <Button disabled={full || !canAct || busy} onClick={() => onClaim(table, notice)}>{full ? "No seats free" : occupied ? "Join this table" : "Start a table here"} <PixelIcon name="arrow" /></Button>}
       </>}
     <button className="text-button browse-tables" onClick={onClose}>BROWSE OTHER TABLES</button>
   </>;

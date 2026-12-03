@@ -55,11 +55,13 @@ test("partner preference keeps its three meanings and is never a hard cap", () =
 
 const opts = (myPreference: rules.PartnerPreference = "multiple") => ({ canAct: true, ownTableId: null, myPreference });
 
-test("empty tables are open to every partner preference; full tables to none", () => {
+const access = (members: ReturnType<typeof member>[], mine: "solo" | "one" | "multiple", capacity = 4) => rules.tableAccess(table(members, capacity), mine);
+
+test("empty tables are lit for everyone; only full tables block joining", () => {
   for (const mine of ["solo", "one", "multiple"] as const) {
-    assert.deepEqual(rules.tableAccess(table([]), mine), { open: true, reason: null }, mine);
-    const full = rules.tableAccess(table([member(), member(), member(), member()]), mine);
-    assert.equal(full.open, false); assert.equal(full.reason, "No seats available");
+    assert.deepEqual(access([], mine), { lit: true, joinable: true, reason: null, notice: null }, mine);
+    const full = access([member(), member(), member(), member()], mine);
+    assert.equal(full.lit, false); assert.equal(full.joinable, false); assert.equal(full.reason, "No seats available");
   }
   const full = rules.tableToPlace(table([member(), member(), member(), member()]), opts());
   assert.equal(full.joinable, false); assert.equal(full.openToMe, false); assert.equal(full.fullReason, "No seats available");
@@ -67,41 +69,53 @@ test("empty tables are open to every partner preference; full tables to none", (
   assert.equal(six.joinable, true, "five people at a six-seat table still leaves a seat");
 });
 
-test("Just me: only empty tables are open", () => {
-  for (const other of ["solo", "one", "multiple"] as const) {
-    const access = rules.tableAccess(table([member({ partner_preference: other })]), "solo");
-    assert.equal(access.open, false, other); assert.match(access.reason!, /Just me/);
+test("study company never blocks a free seat: dark tables stay joinable with a reminder", () => {
+  for (const mine of ["solo", "one", "multiple"] as const) for (const other of ["solo", "one", "multiple"] as const) {
+    const a = access([member({ partner_preference: other })], mine);
+    assert.equal(a.joinable, true, `${mine} joining ${other}`);
+    assert.equal(a.lit, a.notice === null, "dark exactly when there is a reminder");
   }
-  assert.equal(rules.tableAccess(table([member(), member()]), "solo").open, false);
+  const place = rules.tableToPlace(table([member({ partner_preference: "solo" })]), opts("multiple"));
+  assert.equal(place.joinable, true); assert.equal(place.openToMe, false); assert.equal(place.kind, "partner");
 });
 
-test("One study partner: empty tables, or exactly one person who also wants one partner", () => {
-  assert.equal(rules.tableAccess(table([member({ partner_preference: "one" })]), "one").open, true);
-  assert.equal(rules.tableAccess(table([member({ partner_preference: "one", status: "reserved" })]), "one").open, true, "on-the-way members count");
-  const soloOther = rules.tableAccess(table([member({ partner_preference: "solo" })]), "one");
-  assert.equal(soloOther.open, false); assert.match(soloOther.reason!, /Just me/);
-  assert.equal(rules.tableAccess(table([member({ partner_preference: "multiple" })]), "one").open, false);
-  const pair = rules.tableAccess(table([member({ partner_preference: "one" }), member({ partner_preference: "one" })]), "one");
-  assert.equal(pair.open, false); assert.match(pair.reason!, /2 or more/);
+test("Multiple study partners joining a pair that wants one partner: dark, reminder names who wants fewer", () => {
+  const a = access([member({ nickname: "Mei", partner_preference: "one" })], "multiple", 6);
+  assert.equal(a.lit, false); assert.equal(a.joinable, true);
+  assert.equal(a.notice!.kind, "others_want_fewer");
+  assert.equal(a.notice!.title, "Someone here prefers a smaller study group");
+  assert.deepEqual(a.notice!.lines, ["Mei chose “One study partner”."]);
+  const mixed = access([member(), member({ nickname: "Kai", partner_preference: "one" })], "multiple", 6);
+  assert.deepEqual(mixed.notice!.lines, ["Kai chose “One study partner”."], "only the people who want fewer are named");
+  assert.equal(access([member(), member(), member()], "multiple", 6).lit, true);
 });
 
-test("Multiple study partners: empty tables, or groups where everyone wants multiple partners", () => {
-  assert.equal(rules.tableAccess(table([member({ partner_preference: "multiple" })]), "multiple").open, true);
-  assert.equal(rules.tableAccess(table([member(), member(), member()]), "multiple").open, true);
-  assert.equal(rules.tableAccess(table([member({ partner_preference: "one" })]), "multiple").open, false);
-  assert.equal(rules.tableAccess(table([member({ partner_preference: "solo" })]), "multiple").open, false);
-  const mixed = rules.tableAccess(table([member(), member({ partner_preference: "one" })]), "multiple");
-  assert.equal(mixed.open, false); assert.match(mixed.reason!, /One study partner/);
+test("Just me at a table: others are reminded first, ahead of their own preference", () => {
+  const a = access([member({ nickname: "Ada", partner_preference: "solo" })], "multiple");
+  assert.equal(a.notice!.kind, "others_want_fewer"); assert.match(a.notice!.lines[0], /Ada chose “Just me”/);
+  const mine = access([member()], "solo");
+  assert.equal(mine.notice!.kind, "you_want_fewer"); assert.equal(mine.notice!.lines[0], "You chose “Just me”, and 1 person is already here.");
 });
 
-test("major and discussion level never open or close a table", () => {
+test("One study partner: lit only with exactly one person who also wants one", () => {
+  assert.equal(access([member({ partner_preference: "one" })], "one").lit, true);
+  assert.equal(access([member({ partner_preference: "one", status: "reserved" })], "one").lit, true, "on-the-way members count");
+  const grow = access([member({ nickname: "Bo", partner_preference: "multiple" })], "one");
+  assert.equal(grow.notice!.kind, "may_grow"); assert.equal(grow.notice!.title, "This table may grow");
+  const pair = access([member({ partner_preference: "one" }), member({ partner_preference: "one" })], "one");
+  assert.equal(pair.notice!.kind, "others_want_fewer", "a third person exceeds the pair's wish");
+  const busy = access([member(), member()], "one");
+  assert.equal(busy.notice!.kind, "you_want_fewer"); assert.match(busy.notice!.lines[0], /2 people are already here/);
+});
+
+test("major and discussion level never change lighting or reminders", () => {
   const base = table([member({ partner_preference: "multiple" })]);
   const different = table([member({ partner_preference: "multiple", study_mode_level: 5, school_group_id: "law", major: "Law" })]);
   for (const mine of ["solo", "one", "multiple"] as const) assert.deepEqual(rules.tableAccess(base, mine), rules.tableAccess(different, mine));
   assert.equal(rules.hasSoloMember(table([member({ partner_preference: "solo" })]).members), true);
 });
 
-test("being offline disables the join button but does not darken an open table", () => {
+test("being offline disables the join button but does not darken a lit table", () => {
   const t = table([member()]);
   const offline = rules.tableToPlace(t, { ...opts(), canAct: false });
   assert.equal(offline.joinable, false); assert.equal(offline.openToMe, true);

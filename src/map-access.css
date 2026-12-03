@@ -72,4 +72,13 @@
 .map-access-key .key-dark { background: radial-gradient(closest-side, #6e6660, #4a4440 45%, rgba(74, 68, 64, 0.35) 78%, rgba(74, 68, 64, 0) 100%); box-shadow: inset 0 0 0 1px rgba(184, 188, 156, 0.35); }
 
 /* Table details: why a dark table can't be joined. */
-.lp-closed-reason { margin: 4px 0; }
+
+/* Study company reminder (feature/soft-study-company): a dark table with free seats can be joined,
+   but first shows who wants a different group size. Gold, boxed and bold so it can't be missed. */
+.lp-company-notice { display: grid; gap: 4px; margin: 4px 0; border: 3px solid #c49a52; border-left-width: 8px; background: #f0dfae; color: #38251d; }
+.lp-company-notice strong { font-family: "Pixelify Sans", monospace; font-size: 19px; color: #573a29; }
+.company-notice { border: 4px solid #c49a52; box-shadow: 0 0 0 4px #38251d, 0 0 0 8px #f0c674, 0 18px 40px rgb(0 0 0 / .55); }
+.company-notice h2 { color: #573a29; }
+.company-notice .company-notice-lines { margin: 0; padding: 12px 16px; list-style: none; width: 100%; display: grid; gap: 6px;
+  background: #f0dfae; border: 3px solid #c49a52; border-left-width: 8px; font-size: 22px; line-height: 1.35; color: #38251d; text-align: left; }
+.company-notice p { font-size: 19px !important; }
