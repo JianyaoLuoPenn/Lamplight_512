@@ -253,5 +253,5 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 地图判断亮暗改用已保存的最新偏好（`lp.me.latest_preference`），与 `claim_seat` 一致，不再受未保存的表单影响。
 - 桌子按画面家具类型统一座位：carrel 1、双人书桌 2、小桌 4、长桌 6（`src/fisher.ts` 的 `TableType`）。新迁移 `20261202000100_table_capacity_by_furniture.sql`（只改 capacity 数据），由 `scripts/generate-table-capacity.ts` 生成。**只在本地执行过，云端未执行。**
 - 测试（本地 Supabase 栈）：单测 36/36；typecheck、build 通过；test:db 18/18（新增同类桌容量一致 + carrel 只坐 1 人）；Playwright e2e 通过（Bram 加入 Ada 的 Just me 桌看到提醒并 Join anyway），页面错误 0。
-- 仍沿用 uu-dev：桌灯颜色/亮度只跟开桌的人（与原规则 22 不同，待用户确认）。
+- 沿用 uu-dev：桌灯颜色/亮度只跟开桌的人，用户已确认接受。
 - 上线前需要：用户同意后推送分支、合并到 feature/multiplayer-pwa（会自动部署生产），并对云端执行新迁移（`supabase db push`）。
