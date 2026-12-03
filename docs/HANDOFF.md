@@ -257,3 +257,4 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 已上线（用户授权“测试成功的话就上线到主页”）：云端经 MCP 执行 `20261202000100_fisher_tables_by_furniture` 并把版本号对齐为 20261202000100，云端 103 张桌、容量分布与代码一致；`feature/multiplayer-pwa` 快进到 6fcdf32 并推送，Vercel 生产部署 READY，线上 JS 含新提醒文案，/hello_styles 仍 200。PR #1（uu-dev）因此显示为已合并。线上未注册测试账号。
 - 演示数据：`scripts/seed-demo.ts`。本地默认（密码 lamplight-demo，会先清空本地座位）；线上模式 `LAMPLIGHT_DEMO_TARGET=production`，只用公开 URL + publishable key，随机密码不入库，从不结束他人座位，遇真实用户占用的桌子跳过；`--leave` 只结束演示用户的座位。
 - 弹窗布局：`src/modal-layout.css`（最后加载）让所有 `.modal-backdrop` 从顶部栏下方开始。
+- 2026-12-02 线上已加入 35 个演示用户（18 张桌，全部 arrived），密码在本机未入库的 `.env.demo-accounts`；真实用户 anvi（fisher-4-9）未受影响。Supabase 注册有频率限制，脚本可重复运行。弹窗布局已在线上用 iPhone 18 Pro / iPad Pro 11 尺寸验证。
