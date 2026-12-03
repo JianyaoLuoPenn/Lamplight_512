@@ -255,4 +255,5 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
 - 测试（本地 Supabase 栈）：单测 36/36；typecheck、build 通过；test:db 18/18（新增：数据库 99 张桌与代码一致、同类桌容量一致、carrel 只坐 1 人）；Playwright e2e 通过（Bram 加入 Ada 的 Just me 桌看到提醒并 Join anyway），页面错误 0。
 - 沿用 uu-dev：桌灯颜色/亮度只跟开桌的人，用户已确认接受。
 - 已上线（用户授权“测试成功的话就上线到主页”）：云端经 MCP 执行 `20261202000100_fisher_tables_by_furniture` 并把版本号对齐为 20261202000100，云端 103 张桌、容量分布与代码一致；`feature/multiplayer-pwa` 快进到 6fcdf32 并推送，Vercel 生产部署 READY，线上 JS 含新提醒文案，/hello_styles 仍 200。PR #1（uu-dev）因此显示为已合并。线上未注册测试账号。
-- 本地演示数据：`scripts/seed-local-demo.ts`（35 人，仅本地，密码 lamplight-demo）。
+- 演示数据：`scripts/seed-demo.ts`。本地默认（密码 lamplight-demo，会先清空本地座位）；线上模式 `LAMPLIGHT_DEMO_TARGET=production`，只用公开 URL + publishable key，随机密码不入库，从不结束他人座位，遇真实用户占用的桌子跳过；`--leave` 只结束演示用户的座位。
+- 弹窗布局：`src/modal-layout.css`（最后加载）让所有 `.modal-backdrop` 从顶部栏下方开始。

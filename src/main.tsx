@@ -9,6 +9,7 @@ import './front-desk.css'
 import './preferences-fit.css'
 import './map-page.css'
 import './preference-history.css'
+import './modal-layout.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

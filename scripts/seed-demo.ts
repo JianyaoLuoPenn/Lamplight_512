@@ -1,18 +1,34 @@
-// Demo study groups for the LOCAL Supabase stack only (supabase start). Refuses any other URL.
-// Run: node --experimental-strip-types scripts/seed-local-demo.ts
-// Every demo account signs in with password DEMO_PASSWORD. Each run first ends every active seat on
-// the LOCAL stack (leftovers from DB tests), then seats the demo people again, so reruns are safe.
+// Demo study groups: 35 people across every floor, seated by quietness (1 Silent … 5 most discussion).
+// Silent people take carrels and upper floors; discussion groups take long and small tables on Ground/1F.
+// Scenarios: full tables (a six-person long table, a four-person table, carrels), pairs who both want
+// one study partner, and tables with a single person.
 //
-// Seating follows quietness (1 Silent … 5 most discussion): silent people take carrels and
-// upper floors; discussion groups take the long and small tables on Ground and 1F.
-// Scenarios: full tables, a full four-person table, pairs who both want one study partner,
-// and tables with a single person.
+// LOCAL (default): node --experimental-strip-types scripts/seed-demo.ts
+//   Local stack only. Ends every active seat on the local stack first (DB-test leftovers). Password "lamplight-demo".
+// PRODUCTION (user-approved 2026-12-02):
+//   LAMPLIGHT_DEMO_TARGET=production LAMPLIGHT_DEMO_PASSWORD=<secret, not in git> \
+//   VITE_SUPABASE_URL=... VITE_SUPABASE_PUBLISHABLE_KEY=... node --experimental-strip-types scripts/seed-demo.ts
+//   Uses only the public URL + publishable key (no service role). NEVER ends anyone's seat: a table already
+//   used by someone who is not a demo person is skipped. Reruns keep or retake the demo seats.
+// Remove the demo people from production with: scripts/seed-demo.ts --leave (same env), which ends only their seats.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import { call, anonClient, resetActivity } from "../tests/db/helpers.ts";
 import { lampColorFor, usernameToAuthEmail } from "../src/lib/rules.ts";
 
-const DEMO_PASSWORD = "lamplight-demo";
+const PRODUCTION = process.env.LAMPLIGHT_DEMO_TARGET === "production";
+const LEAVE = process.argv.includes("--leave");
+let URL: string, KEY: string, PASSWORD: string;
+if (PRODUCTION) {
+  URL = process.env.VITE_SUPABASE_URL ?? "";
+  KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "";
+  PASSWORD = process.env.LAMPLIGHT_DEMO_PASSWORD ?? "";
+  if (!URL.startsWith("https://") || !KEY || PASSWORD.length < 12) throw new Error("production needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and a LAMPLIGHT_DEMO_PASSWORD of 12+ characters");
+} else {
+  const helpers = await import("../tests/db/helpers.ts"); // refuses non-local stacks
+  URL = helpers.URL; KEY = helpers.ANON; PASSWORD = "lamplight-demo";
+  if (!LEAVE) await helpers.resetActivity();
+}
+
 type Pref = "solo" | "one" | "multiple";
 type Person = { username: string; nickname: string; school: string; major: string; course: string; level: number; pref: Pref; connect: boolean };
 const p = (username: string, nickname: string, school: string, major: string, course: string, level: number, pref: Pref, connect = true): Person =>
@@ -89,23 +105,45 @@ const SEATING: { table: string; note: string; people: Person[] }[] = [
 ];
 
 type User = { id: string; client: SupabaseClient };
-async function account(person: Person): Promise<User> {
+const client = () => createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+async function account(person: Person, create: boolean): Promise<User | null> {
   const email = usernameToAuthEmail(person.username);
-  const client = anonClient();
-  const signIn = await client.auth.signInWithPassword({ email, password: DEMO_PASSWORD });
-  if (!signIn.error) return { id: signIn.data.user!.id, client };
-  const { data, error } = await client.auth.signUp({ email, password: DEMO_PASSWORD });
+  const c = client();
+  const signIn = await c.auth.signInWithPassword({ email, password: PASSWORD });
+  if (!signIn.error) return { id: signIn.data.user!.id, client: c };
+  if (!create) return null;
+  const { data, error } = await c.auth.signUp({ email, password: PASSWORD });
   if (error || !data.session) throw new Error(`sign-up failed for ${person.username}: ${error?.message ?? "no session"}`);
-  return { id: data.user!.id, client };
+  return { id: data.user!.id, client: c };
+}
+async function rpc(u: User, fn: string, args: Record<string, unknown> = {}) {
+  const { data, error } = await u.client.rpc(fn, args);
+  if (error) return { ok: false, code: error.message } as Record<string, any>;
+  return data as Record<string, any>;
 }
 
-const rpc = (u: User, fn: string, args: Record<string, unknown> = {}) => call({ ...u, email: "", username: "", password: "" }, fn, args);
+const demoNames = new Set(SEATING.flatMap((s) => s.people.map((p) => p.nickname)));
+if (LEAVE) {
+  let left = 0;
+  for (const { people } of SEATING) for (const person of people) {
+    const u = await account(person, false);
+    if (!u) continue;
+    const me = await rpc(u, "get_my_state");
+    const m = me.membership;
+    if (!m) continue;
+    const r = await rpc(u, "end_study", { p_request_id: randomUUID(), p_membership_id: m.id });
+    if (r.ok === false) console.log(`${person.username}: end_study → ${r.code}`); else left++;
+  }
+  console.log(`${left} demo seats ended.`);
+  process.exit(0);
+}
 
-await resetActivity();
 let seated = 0;
+const skipped: string[] = [];
 for (const { table, note, people } of SEATING) {
+  const users: [Person, User][] = [];
   for (const person of people) {
-    const u = await account(person);
+    const u = (await account(person, true))!;
     const n = await rpc(u, "set_nickname", { p_nickname: person.nickname });
     if (!n.ok) throw new Error(`${person.username} nickname: ${JSON.stringify(n)}`);
     const pref = await rpc(u, "save_preferences", {
@@ -114,14 +152,23 @@ for (const { table, note, people } of SEATING) {
       p_partner_preference: person.pref, p_open_to_connect: person.connect,
     });
     if (!pref.ok) throw new Error(`${person.username} preferences: ${JSON.stringify(pref)}`);
+    users.push([person, u]);
+  }
+  // Never share a table with a real person: skip it if anyone who is not a demo person sits there.
+  const state = await rpc(users[0][1], "get_library_state", { p_library_id: "fisher" });
+  const current = (state.tables as any[]).find((t) => t.id === table);
+  const stranger = current?.members?.find((m: any) => !m.is_me && !demoNames.has(m.nickname));
+  if (stranger) { skipped.push(`${table} (someone else is there)`); continue; }
+  for (const [person, u] of users) {
     const c = await rpc(u, "claim_seat", { p_request_id: randomUUID(), p_table_id: table, p_allow_swap: true });
-    if (!c.ok) throw new Error(`${person.username} → ${table}: ${JSON.stringify(c)}`);
+    if (!c.ok) { skipped.push(`${person.username} → ${table}: ${c.code}`); continue; }
     if (c.membership.status !== "arrived") {
       const a = await rpc(u, "confirm_arrival", { p_request_id: randomUUID(), p_membership_id: c.membership.id });
       if (!a.ok) throw new Error(`${person.username} arrive: ${JSON.stringify(a)}`);
     }
     seated++;
   }
-  console.log(`${table.padEnd(12)} ${String(people.length).padStart(1)} · ${note}`);
+  console.log(`${table.padEnd(12)} ${people.length} · ${note}`);
 }
-console.log(`\n${seated} demo people seated. Sign in as any of them with password "${DEMO_PASSWORD}".`);
+if (skipped.length) console.log(`\nSkipped: ${skipped.join("; ")}`);
+console.log(`\n${seated} demo people seated on ${PRODUCTION ? "PRODUCTION" : "the local stack"}.${PRODUCTION ? "" : ` Password "${PASSWORD}".`}`);

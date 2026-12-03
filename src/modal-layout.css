@@ -1,0 +1,35 @@
+/*
+ * Dialogs open BELOW the site header (2026-12-02 user request): the header (wordmark, your avatar,
+ * Field guide) stays sharp and is never covered or dimmed. Loaded last so it wins over the older
+ * backdrop rules in index.css / refinements.css / multiplayer.css.
+ * --header-height is set on :root because dialogs are portalled to <body>, outside .app.
+ */
+:root { --header-height: 76px; }
+@media (max-width: 760px) { :root { --header-height: 66px; } }
+
+body .modal-backdrop {
+  --modal-top: calc(var(--header-height) + env(safe-area-inset-top));
+  --modal-max-height: calc(100dvh - var(--modal-top) - 24px - env(safe-area-inset-bottom));
+  top: var(--modal-top);
+  padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  align-items: start;
+  place-items: start center;
+}
+body .modal-backdrop > *,
+body .modal-backdrop .discovery-aside,
+body .modal-backdrop .field-guide,
+body .modal-backdrop .lp-sheet,
+body .modal-backdrop .exit-confirmation {
+  max-height: var(--modal-max-height);
+}
+body .modal-backdrop > *,
+body .modal-backdrop .discovery-aside { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* Wide screens (iPad, desktop): centre the dialog in the space under the header. */
+@media (min-width: 761px) and (min-height: 700px) {
+  body .modal-backdrop { place-items: center; }
+}
+/* Table details: no extra top gap, and the parchment panel scrolls inside its own frame. */
+body .modal-backdrop .discovery-aside { margin: 0; overflow: visible; max-height: none; }
+body .modal-backdrop .discovery-aside > .partner-panel { max-height: var(--modal-max-height); overflow-y: auto; overscroll-behavior: contain; }
+/* Field guide stays a readable column on wide screens (iPad landscape, desktop). */
+body .modal-backdrop .field-guide { width: min(760px, 100%); }
