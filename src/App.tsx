@@ -18,6 +18,7 @@ import { PixelAvatar } from "./PixelAvatar";
 import { FrontDeskBubble, FrontDeskHitArea } from "./FrontDesk";
 import { useLamplight, type Lamplight } from "./lib/useLamplight";
 import { readLocal, writeLocal } from "./lib/storage";
+import { useFitToHeight } from "./lib/useFitToHeight";
 import {
   AVAILABILITY_NOTICE, CROWDING_NOTICE, DISCLOSURE_NOTICE, SOLO_NOTICE, PARTNER_LABELS,
   completedIntervals, crowdingWarning, floorFreeSeats, formatCountdown, hasSoloMember, inAppReminderHour, lampColorFor, reminderMessage, reminderMinutes,
@@ -441,10 +442,13 @@ function PreferenceForm({ preferences: p, setPreferences, onContinue, busy, erro
   const last = step === 1;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [step]);
+  // Each step always fits one screen: if a phone is too short, the form scales down slightly instead of scrolling.
+  const form = useRef<HTMLDivElement>(null);
+  useFitToHeight(form);
   function update(value: Partial<Preferences>) { setPreferences((old) => ({ ...old, ...value })); }
   const suggested = schoolForMajor(p.major);
   const suggestion = SCHOOLS.find((school) => school.id === suggested);
-  return <div className={`preferences-form preference-step-${step}`}>
+  return <div ref={form} className={`preferences-form preference-step-${step}`}>
     <div className="form-intro preference-intro">
       <div>
         <h2 ref={heading} tabIndex={-1}>{["Your study style", "Your school & major"][step]}</h2>
@@ -714,7 +718,10 @@ function TableDetails({ table, preferences, myPreference, membership, canAct, bu
   const full = free === 0 && !own;
   const access = own ? null : tableAccess(table, myPreference);
   const notice = access?.notice ?? null;
-  return <>
+  // Fits one screen when it can (scales down slightly instead of scrolling); very full tables still scroll.
+  const fit = useRef<HTMLDivElement>(null);
+  useFitToHeight(fit);
+  return <div ref={fit} className="lp-details-fit">
     <button className="text-button back-to-map" onClick={onClose}>← BACK TO MAP</button>
     <div className="eyebrow">{occupied ? "ONE TABLE. A SHARED CHAPTER." : "A CORNER TO CALL YOUR OWN"}</div>
     <h2>{own ? "Your table" : occupied ? "Study Group" : "This table is empty"}</h2>
@@ -750,8 +757,7 @@ function TableDetails({ table, preferences, myPreference, membership, canAct, bu
         {membership ? <Button disabled={full || !canAct || busy} onClick={() => onSwap(table, notice)}>{full ? "No seats free" : "Move to this table"} <PixelIcon name="arrow" /></Button>
           : <Button disabled={full || !canAct || busy} onClick={() => onClaim(table, notice)}>{full ? "No seats free" : occupied ? "Join this table" : "Start a table here"} <PixelIcon name="arrow" /></Button>}
       </>}
-    <button className="text-button browse-tables" onClick={onClose}>BROWSE OTHER TABLES</button>
-  </>;
+  </div>;
 }
 
 function Navigation({ membership, tables, remainingMs, canAct, busy, onBack, onArrive, onCancel }: {
