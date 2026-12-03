@@ -83,7 +83,7 @@
 /* ---- Map ---- */
 .lp-availability { font-size: 15px; color: #b8bc9c; margin: -4px 0 6px; line-height: 1.25; }
 .lp-muted-dark { color: #b8bc9c; font-size: 16px; text-align: center; }
-.map-place.own-table { outline: 2px dashed #f0c674; outline-offset: 3px; }
+/* Your own table is marked by the arrow only (no box; user request 2026-12-02). */
 
 /* ---- Table details: one lamp per member, scrollable on small screens ---- */
 .discovery .discovery-aside { max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

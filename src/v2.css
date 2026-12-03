@@ -42,7 +42,7 @@
 .course-bubble,.table-study-mode{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:9px;line-height:1;background:#e8d8b5;color:#38251d;border:1px solid #96734a;padding:3px;pointer-events:none}
 .course-bubble{bottom:calc(100% + 6px)}
 .table-study-mode{top:-2px;left:0;transform:translateX(-25%);font-size:12px;padding:2px 3px;background:#192e25;color:#f5e6bd;border-color:#ae9157}
-.v2-table.selected{outline:1px solid #c49a52;outline-offset:4px}
+/* Selected table: arrow only, no box (user request 2026-12-02). */
 .v2-table.selected .selection-arrow{top:-18px;font-size:11px}
 .v2-details{padding-top:20px!important}
 .back-to-map{display:block;min-height:44px;margin-bottom:15px!important;font-size:16px!important}
