@@ -16,16 +16,17 @@ Project rules: [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md). Current status/ha
 
 Much of this code was generated with AI tools. Full details: [`ATTRIBUTIONS.md`](ATTRIBUTIONS.md).
 
-- **Figma Make AI (Figma)** generated the original pixel-art prototype (`figma[bot]` commits),
-  and **OpenAI Codex** edited that prototype's V2 code before export.
+- **Figma Make AI (Figma)**, used by all three team members, generated the original pixel-art
+  prototype (`figma[bot]` commits). **OpenAI Codex** edited that prototype's V2 code before export.
+- **ChatGPT image generation (OpenAI)** drew the pixel-art floor maps from Fisher's official floor plans.
 - **Claude Code (Anthropic, Claude Opus 5.5)** wrote nearly all later code: the Supabase backend,
   multiplayer client, PWA, tests and `hello-world/`. Jianyao Luo directed, reviewed and tested it.
   These commits carry a `Co-Authored-By: Claude Opus 5.5` line.
 - Teammate **csmasteruu** wrote the `uu-dev` changes (PR #1).
 - Every source file begins with an `Attribution:` comment naming where it came from.
 - Reused work: Pixelify Sans and VT323 fonts (SIL OFL 1.1, licenses in `public/fonts/`), open-source
-  npm libraries (MIT, Apache-2.0, MPL-2.0; listed in `ATTRIBUTIONS.md`), and floor maps drawn from the
-  Fisher Fine Arts Library's published floor plans.
+  npm libraries (MIT, Apache-2.0, MPL-2.0; listed in `ATTRIBUTIONS.md`), and Fisher Fine Arts
+  Library's official floor plans, used as the reference for the floor maps.
 
 ---
 

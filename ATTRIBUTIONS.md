@@ -8,7 +8,8 @@ with a one-line `Attribution:` comment that points back here.
 
 | Tool | Maker | What it produced |
 | --- | --- | --- |
-| Figma Make (built-in AI) | Figma | The original hi-fi prototype: the React app, pixel-art sprites drawn in code, screens, animations and map interactions. It entered this repo as the two `figma[bot]` commits (`6bc0c0b`, `da197fe`, Nov 30, 2026). |
+| Figma Make (built-in AI) | Figma | Used by all three team members. Produced the original hi-fi prototype: the React app, pixel-art sprites drawn in code, screens, animations and map interactions. It entered this repo as the two `figma[bot]` commits (`6bc0c0b`, `da197fe`, Nov 30, 2026). |
+| ChatGPT (image generation) | OpenAI | The pixel-art floor maps in `public/fisher/`, drawn from the official Fisher Fine Arts Library floor plans. |
 | Codex | OpenAI | Edits to the Figma Make V2 prototype code before it was exported (the 11 V2 design changes, Nov 9–10, 2026), and the lamp-free `-clean` versions of the floor-map images. Codex also drafted the implementation brief in `docs/REQUIREMENTS.md` from Jianyao Luo's rule-by-rule decisions. |
 | Claude Code (Claude Opus 5.5) | Anthropic | Nearly all code in Jianyao Luo's commits: the multiplayer rebuild (Supabase schema, RPCs, Edge Function, Realtime client, PWA, service worker), later features and fixes, tests, scripts, docs and the `hello-world/` app. These commits carry a `Co-Authored-By: Claude Opus 5.5` trailer. |
 
@@ -45,7 +46,7 @@ Every file's own header gives its exact mix, based on `git log` authorship. Use
 
 | Asset | Source and license |
 | --- | --- |
-| `public/fisher/pixel-1.png` … `pixel-5.png` | Pixel-art floor maps of the five floors of Penn's Fisher Fine Arts Library, made for this project with reference to the library's published architectural floor plans. |
+| `public/fisher/pixel-1.png` … `pixel-5.png` | Pixel-art floor maps of the five floors of Penn's Fisher Fine Arts Library, generated with ChatGPT image generation from the library's official floor plans. |
 | `public/fisher/pixel-*-clean.png` | The same maps with the drawn lamps removed, edited with OpenAI Codex. The app draws lamps from live data instead. |
 | Pixel-art sprites (lamp, librarian, desks, icons) | Drawn in code (`src/art.ts`, `src/PixelArt.tsx`) by Figma Make AI; later edited as noted above. |
 | `public/fonts/pixelify-sans.ttf` | Pixelify Sans, © 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans), SIL Open Font License 1.1. License text: `public/fonts/Pixelify-OFL.txt`. |
