@@ -1,5 +1,5 @@
-// Attribution: Written by teammate csmasteruu (uu-dev branch, merged in PR #1). See
-// ATTRIBUTIONS.md.
+// Attribution: Written with Claude Code (Anthropic) under teammate Wenqing Zhao's (csmasteruu)
+// direction (uu-dev branch, PR #1). See ATTRIBUTIONS.md.
 import { FLOOR_ART_COVERS } from './fisher-art-covers';
 import './fisher-floor-labels.css';
 

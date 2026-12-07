@@ -1,5 +1,5 @@
-// Attribution: Written by teammate csmasteruu (uu-dev branch, merged in PR #1). See
-// ATTRIBUTIONS.md.
+// Attribution: Written with Claude Code (Anthropic) under teammate Wenqing Zhao's (csmasteruu)
+// direction (uu-dev branch, PR #1). See ATTRIBUTIONS.md.
 /*
  * 2026-12-02 (uu-dev): patches over the title and compass that are baked into each floor's artwork.
  *

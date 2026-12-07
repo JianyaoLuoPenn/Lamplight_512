@@ -1,6 +1,6 @@
 // Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
-// review and testing; changes by teammate csmasteruu (uu-dev branch, merged in PR #1). See
-// ATTRIBUTIONS.md.
+// review and testing; changes with Claude Code (Anthropic) under teammate Wenqing Zhao's
+// (csmasteruu) direction (uu-dev branch, PR #1). See ATTRIBUTIONS.md.
 // Manual Playwright E2E against the LOCAL stack + `pnpm dev` (not part of pnpm test).
 // Setup: npm i -D playwright (or run from a scratch dir), supabase start, pnpm dev; optional CHROMIUM_PATH.
 import { chromium, devices } from "playwright";

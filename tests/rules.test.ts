@@ -1,6 +1,6 @@
 // Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
-// review and testing; changes by teammate csmasteruu (uu-dev branch, merged in PR #1). See
-// ATTRIBUTIONS.md.
+// review and testing; changes with Claude Code (Anthropic) under teammate Wenqing Zhao's
+// (csmasteruu) direction (uu-dev branch, PR #1). See ATTRIBUTIONS.md.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";

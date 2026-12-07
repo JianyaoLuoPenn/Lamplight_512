@@ -22,7 +22,7 @@ Much of this code was generated with AI tools. Full details: [`ATTRIBUTIONS.md`]
 - **Claude Code (Anthropic, Claude Opus 5.5)** wrote nearly all later code: the Supabase backend,
   multiplayer client, PWA, tests and `hello-world/`. Jianyao Luo directed, reviewed and tested it.
   These commits carry a `Co-Authored-By: Claude Opus 5.5` line.
-- Teammate **csmasteruu** wrote the `uu-dev` changes (PR #1).
+- Teammate **Wenqing Zhao** (csmasteruu) made the `uu-dev` changes (PR #1) with Claude Code.
 - Every source file begins with an `Attribution:` comment naming where it came from.
 - Reused work: Pixelify Sans and VT323 fonts (SIL OFL 1.1, licenses in `public/fonts/`), open-source
   npm libraries (MIT, Apache-2.0, MPL-2.0; listed in `ATTRIBUTIONS.md`), and Fisher Fine Arts
