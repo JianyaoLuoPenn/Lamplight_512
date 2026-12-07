@@ -1,3 +1,5 @@
+// Attribution: Written by teammate csmasteruu (uu-dev branch, merged in PR #1). See
+// ATTRIBUTIONS.md.
 import { FRONT_DESK_SPOT } from "./art";
 
 /**

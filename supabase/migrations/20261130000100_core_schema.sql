@@ -1,3 +1,5 @@
+-- Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+-- review and testing. See ATTRIBUTIONS.md.
 -- Lamplight core schema: accounts, preferences, fixed tables, groups, memberships,
 -- study records, push subscriptions and reminder deliveries.
 -- All client writes go through SECURITY DEFINER RPCs (see 20261130000200_rpc.sql).

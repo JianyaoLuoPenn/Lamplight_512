@@ -1,3 +1,6 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing; changes by teammate csmasteruu (uu-dev branch, merged in PR #1). See
+// ATTRIBUTIONS.md.
 // Pure product rules shared by the UI and unit tests. No React or network code.
 // The database is the authority for every seat decision; these helpers only
 // describe server state and pre-check UI affordances.

@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 import { TABLE_POSITIONS, TABLE_TYPE_CAPACITY, type TableType } from "./fisher.ts";
 
 /** The only library open in the first release. Other libraries are intentionally not listed. */

@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 import { useState } from "react";
 import { avatarUrl } from "./lib/avatar";
 import { DEFAULT_LAMP_COLOR } from "./lib/rules";

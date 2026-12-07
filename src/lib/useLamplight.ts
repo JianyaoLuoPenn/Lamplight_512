@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { api, newRequestId, type Outcome } from "./api";

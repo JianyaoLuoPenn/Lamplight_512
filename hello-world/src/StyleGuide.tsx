@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 import { useState, type ReactNode } from "react";
 import { ICON_NAMES, Coffee, Lamp, PixelIcon, PixelScene, PocketWatch, Student, StudyTable } from "./pixel";
 

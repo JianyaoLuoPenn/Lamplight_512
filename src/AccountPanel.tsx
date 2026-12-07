@@ -1,3 +1,6 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing; changes by teammate csmasteruu (uu-dev branch, merged in PR #1). See
+// ATTRIBUTIONS.md.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Lamp, PixelIcon } from "./PixelArt";

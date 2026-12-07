@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 // Generates supabase/migrations/20261202000100_fisher_tables_by_furniture.sql from src/fisher.ts.
 // Run: node --experimental-strip-types scripts/generate-fisher-tables.ts
 // The original seed (20261130000300_seed_fisher.sql) is already applied and is left as it was.

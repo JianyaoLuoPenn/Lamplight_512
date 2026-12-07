@@ -1,3 +1,5 @@
+-- Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+-- review and testing. See ATTRIBUTIONS.md.
 -- Server-side schedules (Supabase Cron = pg_cron, included in the Free plan).
 --  * every minute: expire 3-minute reservations that were not confirmed
 --  * every minute: if any hourly reminder is due, call the hourly-reminders Edge Function

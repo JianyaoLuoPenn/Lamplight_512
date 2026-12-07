@@ -1,3 +1,5 @@
+# Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+# review and testing. See ATTRIBUTIONS.md.
 """Builds public/fonts/lamplight-digits.ttf: clearer 5x7 pixel digits that replace
 Pixelify Sans's 0-9 (its 5 reads as S and its 2 as Z at small sizes).
 

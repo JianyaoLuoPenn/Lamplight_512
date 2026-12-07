@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 // Sends "You've studied for N mins" Web Push reminders, every interval each user chose.
 // Invoked every minute by pg_cron (private.dispatch_reminders) only when a reminder is due.
 // Secrets (Edge Function secrets, never in the client bundle):

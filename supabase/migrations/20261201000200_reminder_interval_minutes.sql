@@ -1,3 +1,5 @@
+-- Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+-- review and testing. See ATTRIBUTIONS.md.
 -- 2026-12-01 user decision: each person chooses how many minutes between study
 -- reminders (default 60). Replaces the global test-only interval setting from
 -- 20261130000600 (private.settings is left in place but no longer read).

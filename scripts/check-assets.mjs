@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 // Fails the build if any shipped binary is a Git LFS pointer or otherwise invalid,
 // and (on Vercel) if required public env vars are missing.
 import { readdirSync, readFileSync, statSync } from "node:fs";

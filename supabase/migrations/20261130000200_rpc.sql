@@ -1,3 +1,5 @@
+-- Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+-- review and testing. See ATTRIBUTIONS.md.
 -- Lamplight RPCs. Every function here is SECURITY DEFINER with an empty
 -- search_path, validates auth.uid() and its inputs, and is granted explicitly.
 --

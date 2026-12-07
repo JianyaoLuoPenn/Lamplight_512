@@ -1,3 +1,5 @@
+// Attribution: Written by teammate csmasteruu (uu-dev branch, merged in PR #1). See
+// ATTRIBUTIONS.md.
 import { FLOOR_ART_COVERS } from './fisher-art-covers';
 import './fisher-floor-labels.css';
 

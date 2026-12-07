@@ -1,3 +1,5 @@
+-- Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+-- review and testing. See ATTRIBUTIONS.md.
 -- 2026-12-02 user decisions:
 -- 1) Capacity follows the furniture drawn in the artwork (was: every fifth table = 6, the rest = 4):
 --    carrel = 1, desk = 2, small = 4; each long table = its own chair count (5–8).

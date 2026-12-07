@@ -1,3 +1,5 @@
+-- Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+-- review and testing. See ATTRIBUTIONS.md.
 -- 2026-12-03 user decision: the study log names everyone you studied with
 -- (whether or not they are open to connecting). Tapping a name shows their
 -- avatar and, only if they chose "Connect later: Yes" for that session, the

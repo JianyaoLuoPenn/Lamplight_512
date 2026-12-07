@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 import { useRef, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { PixelIcon } from "./PixelArt";

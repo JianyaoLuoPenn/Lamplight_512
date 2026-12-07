@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 // Real-database integration tests. Run against an isolated local stack:
 //   supabase start && pnpm test:db
 // Uses real Auth users (email OTP), real RPCs, real concurrent transactions.

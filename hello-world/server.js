@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 // Node.js server: serves the built React app at /hello_styles/ (run `npm run build` first).
 import express from "express";
 import { fileURLToPath } from "node:url";

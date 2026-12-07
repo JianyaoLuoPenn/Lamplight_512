@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 // Per-account local cache. Keys are namespaced by user id and wiped on sign-out.
 const PREFIX = "lamplight:v1:";
 

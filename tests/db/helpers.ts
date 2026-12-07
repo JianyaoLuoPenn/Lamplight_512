@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 // Integration-test helpers for an ISOLATED Supabase stack (local `supabase start`).
 // Creates real Auth users and signs them in with real email OTP codes.
 import { execSync } from "node:child_process";

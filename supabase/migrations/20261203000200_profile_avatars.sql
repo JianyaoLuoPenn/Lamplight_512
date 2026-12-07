@@ -1,3 +1,5 @@
+-- Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+-- review and testing. See ATTRIBUTIONS.md.
 -- 2026-12-03 user decision: people can upload their own profile picture. The
 -- nickname initial on their lamp colour stays the default. The app crops the
 -- photo to a square on the device, then uploads a small JPEG.

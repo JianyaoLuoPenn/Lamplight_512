@@ -265,3 +265,4 @@ main@da197fe 是纯前端模拟：`session.ts` 的 createWorld/worldReducer 在�
   - 前端：`src/AvatarEditor.tsx`（取景：拖动、双指、滚轮、滑杆、方向键）、`src/lib/avatar.ts`、`PixelAvatar` 支持照片（加载失败回退首字母）；账户卡片可点头像修改，新增 Contact details；Study log 人名按钮与名片弹窗（Esc 先关名片）。
   - 测试：单测 37/37；test:db 20/20（新增同伴/联系方式隐私、头像权限）；Playwright：联系方式、名片、取景后保存的图片像素与取景一致、别人在桌子详情看到照片、删除后回到首字母；e2e 和全页面裁切检查（iPhone 18 Pro / SE / iPad 横屏）均 0 错误。
   - 已上线（用户回复“上线”授权）：云端经 MCP 执行两个迁移，版本号对齐为 20261203000100 / 20261203000200；`avatars` 桶与 3 条策略就位，authenticated 不能直接读 contact_cards。推送 8b48654，Vercel 生产 READY。线上用演示账号 mia_s / jack_d 验证：上传头像、Jack 在桌子详情看到 Mia 的照片、学习记录正常加载、删除头像；之后线上 avatars 桶 0 个文件、0 个头像，演示座位未动，未注册测试账号。
+- 2026-12-07 AI 与代码来源标注（课程提交要求）：新增 `ATTRIBUTIONS.md`（AI 工具、每个文件的来源、素材与字体许可、第三方库）；README 和 hello-world/README 新增 “AI use and attributions”；82 个源文件开头加了一行 `Attribution:` 注释（只加注释，不改代码）。检查：typecheck 通过，单测 37/37，test:db 20/20，主应用和 hello-world 构建通过。

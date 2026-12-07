@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 // Demo study groups: 35 people across every floor, seated by quietness (1 Silent … 5 most discussion).
 // Silent people take carrels and upper floors; discussion groups take long and small tables on Ground/1F.
 // Scenarios: full tables (a six-person long table, a four-person table, carrels), pairs who both want

@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 import { useEffect, useState } from "react";
 import { PixelIcon } from "./PixelArt";
 import type { Lamplight } from "./lib/useLamplight";

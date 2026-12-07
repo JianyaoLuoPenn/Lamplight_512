@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 import { supabase } from "./supabase";
 import type { LibraryState, MyState, PreferencePayload, PreferenceVersion, StudyRecord, Membership, CompanionCard } from "./rules";
 

@@ -1,3 +1,5 @@
+// Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+// review and testing. See ATTRIBUTIONS.md.
 // Renders the Lamplight pixel lamp (same paths as src/PixelArt.tsx <Lamp on />) into real PNG icons.
 // Run: node scripts/generate-icons.mjs
 import { deflateSync } from "node:zlib";

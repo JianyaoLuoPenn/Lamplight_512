@@ -1,3 +1,5 @@
+-- Attribution: Written with Claude Code (Anthropic, Claude Opus) under Jianyao Luo's direction,
+-- review and testing. See ATTRIBUTIONS.md.
 -- Reminder interval as a server-side setting (default 3600 s = hourly).
 -- For device testing an admin can shorten it, e.g.:
 --   update private.settings set value = '30' where key = 'reminder_interval_seconds';
